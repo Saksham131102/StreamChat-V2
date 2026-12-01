@@ -35,6 +35,7 @@ import {
   type RenderProp
 } from '@videojs/react';
 import { Video, videoFeatures } from '@videojs/react/video';
+import type { DriftDecision } from '@/lib/syncMath';
 import "./VideoPlayer.css";
 
 const SEEK_TIME = 10;
@@ -44,8 +45,12 @@ export const Player = createPlayer({ features: videoFeatures });
 export interface MediaSyncPayload {
   type: "play" | "pause" | "seek" | "ratechange" | "sync";
   currentTime: number;
+  anchorTime?: number;
+  anchorServerTs?: number;
+  serverTs?: number;
   paused?: boolean;
   playbackRate?: number;
+  hostRttMs?: number;
 }
 
 export interface VideoPlayerHandle {
@@ -56,7 +61,16 @@ export interface VideoPlayerHandle {
   getCurrentTime(): number;
   getPaused(): boolean;
   getPlaybackRate(): number;
-  syncState(payload: MediaSyncPayload): Promise<void>;
+  getReadyState(): number;
+  isBuffering(): boolean;
+  syncState(payload: MediaSyncPayload, expectedSec?: number, allowAutoPlay?: boolean): Promise<void>;
+  applyDriftCorrection(
+    expectedSec: number,
+    basePlaybackRate: number,
+    shouldPlay: boolean,
+    decision: DriftDecision,
+    allowAutoPlay?: boolean
+  ): void;
 }
 
 export interface videoPlayerProps {
@@ -182,90 +196,167 @@ function VolumePopover(): ReactNode {
 
 interface VideoPlayerBridgeProps {
   isRemoteActionRef: React.MutableRefObject<boolean>;
+  videoElRef: React.RefObject<HTMLVideoElement | null>;
 }
 
 const VideoPlayerBridge = forwardRef<VideoPlayerHandle, VideoPlayerBridgeProps>(
-  function VideoPlayerBridge({ isRemoteActionRef }, ref) {
+  function VideoPlayerBridge({ isRemoteActionRef, videoElRef }, ref) {
     const store = Player.usePlayer();
+    const remoteResetTimerRef = useRef<number | null>(null);
+
+    const markRemoteAction = useCallback(
+      (durationMs = 300) => {
+        isRemoteActionRef.current = true;
+        if (remoteResetTimerRef.current !== null) {
+          window.clearTimeout(remoteResetTimerRef.current);
+        }
+        remoteResetTimerRef.current = window.setTimeout(() => {
+          isRemoteActionRef.current = false;
+          remoteResetTimerRef.current = null;
+        }, durationMs);
+      },
+      [isRemoteActionRef]
+    );
 
     useImperativeHandle(
       ref,
       () => ({
         play: async () => {
-          isRemoteActionRef.current = true;
-          try {
-            await store.play();
-          } finally {
-            setTimeout(() => {
-              isRemoteActionRef.current = false;
-            }, 300);
-          }
+          markRemoteAction(300);
+          await store.play();
         },
         pause: () => {
-          isRemoteActionRef.current = true;
-          try {
-            store.pause();
-          } finally {
-            setTimeout(() => {
-              isRemoteActionRef.current = false;
-            }, 300);
-          }
+          markRemoteAction(300);
+          store.pause();
         },
         seek: async (time: number) => {
-          isRemoteActionRef.current = true;
-          try {
-            return await store.seek(time);
-          } finally {
-            setTimeout(() => {
-              isRemoteActionRef.current = false;
-            }, 300);
-          }
+          markRemoteAction(300);
+          return await store.seek(time);
         },
         setPlaybackRate: (rate: number) => {
-          isRemoteActionRef.current = true;
-          try {
+          markRemoteAction(300);
+          if (videoElRef.current) {
+            videoElRef.current.preservesPitch = true;
+            videoElRef.current.playbackRate = rate;
+          } else {
             store.setPlaybackRate(rate);
-          } finally {
-            setTimeout(() => {
-              isRemoteActionRef.current = false;
-            }, 300);
           }
         },
-        getCurrentTime: () => store.currentTime ?? 0,
-        getPaused: () => store.paused ?? true,
-        getPlaybackRate: () => store.playbackRate ?? 1,
-        syncState: async (payload: MediaSyncPayload) => {
-          isRemoteActionRef.current = true;
+        // Read live hardware playback position directly from <video> to avoid
+        // timeupdate throttling (~250ms staleness) in the player store.
+        getCurrentTime: () => videoElRef.current?.currentTime ?? store.currentTime ?? 0,
+        getPaused: () => videoElRef.current?.paused ?? store.paused ?? true,
+        getPlaybackRate: () => videoElRef.current?.playbackRate ?? store.playbackRate ?? 1,
+        getReadyState: () => videoElRef.current?.readyState ?? 0,
+        isBuffering: () => {
+          const video = videoElRef.current;
+          return Boolean(
+            store.waiting || (video && !video.paused && video.readyState < 3)
+          );
+        },
+        syncState: async (
+          payload: MediaSyncPayload,
+          expectedSec?: number,
+          allowAutoPlay = true
+        ) => {
+          markRemoteAction(350);
+          const video = videoElRef.current;
+          const baseRate =
+            typeof payload.playbackRate === "number" && payload.playbackRate > 0
+              ? payload.playbackRate
+              : 1;
+          const shouldPlay =
+            payload.type === "play" || (payload.type !== "pause" && !payload.paused);
+          const targetTime =
+            typeof expectedSec === "number" && Number.isFinite(expectedSec)
+              ? expectedSec
+              : (payload.anchorTime ?? payload.currentTime);
+
           try {
-            if (typeof payload.playbackRate === "number" && store.playbackRate !== payload.playbackRate) {
-              store.setPlaybackRate(payload.playbackRate);
+            if (video) {
+              video.preservesPitch = true;
+              if (Math.abs(video.playbackRate - baseRate) > 0.001) {
+                video.playbackRate = baseRate;
+              }
+              if (
+                video.readyState >= 1 &&
+                typeof targetTime === "number" &&
+                Number.isFinite(targetTime)
+              ) {
+                const diff = Math.abs(targetTime - video.currentTime);
+                // Hard seek immediately only when significantly off (or paused >150ms off).
+                // Smaller gaps are smoothly closed by the 250ms proportional nudge loop.
+                if (diff > 0.45 || (!shouldPlay && diff > 0.15)) {
+                  video.currentTime = targetTime;
+                }
+              }
+              // Start/pause immediately without awaiting seek completion
+              if (shouldPlay) {
+                if (video.paused && allowAutoPlay) {
+                  await video.play();
+                }
+              } else if (!video.paused) {
+                video.pause();
+              }
+              return;
             }
-            if (typeof payload.currentTime === "number" && !isNaN(payload.currentTime)) {
-              const diff = Math.abs((store.currentTime ?? 0) - payload.currentTime);
-              // Drift compensation: if viewer is more than 0.5s off, seek to host position
-              if (diff > 0.5) {
-                await store.seek(payload.currentTime);
+
+            // Fallback if DOM video ref is not yet mounted
+            if (store.playbackRate !== baseRate) {
+              store.setPlaybackRate(baseRate);
+            }
+            if (typeof targetTime === "number" && Number.isFinite(targetTime)) {
+              const diff = Math.abs((store.currentTime ?? 0) - targetTime);
+              if (diff > 0.45 || (!shouldPlay && diff > 0.15)) {
+                void store.seek(targetTime);
               }
             }
-            if (payload.type === "play" || (payload.type === "sync" && !payload.paused)) {
-              if (store.paused) {
-                await store.play();
-              }
-            } else if (payload.type === "pause" || (payload.type === "sync" && payload.paused)) {
-              if (!store.paused) {
-                store.pause();
-              }
+            if (shouldPlay && store.paused && allowAutoPlay) {
+              await store.play();
+            } else if (!shouldPlay && !store.paused) {
+              store.pause();
             }
           } catch (err) {
             console.error("[VideoPlayerBridge] Sync error:", err);
-          } finally {
-            setTimeout(() => {
-              isRemoteActionRef.current = false;
-            }, 350);
+          }
+        },
+        applyDriftCorrection: (
+          expectedSec: number,
+          basePlaybackRate: number,
+          shouldPlay: boolean,
+          decision: DriftDecision,
+          allowAutoPlay = true
+        ) => {
+          const video = videoElRef.current;
+          if (!video || video.readyState < 1) return;
+
+          if (shouldPlay && video.paused && allowAutoPlay) {
+            markRemoteAction(300);
+            void video.play().catch(() => {});
+          } else if (!shouldPlay && !video.paused) {
+            markRemoteAction(300);
+            video.pause();
+          }
+
+          if (decision.action === "seek") {
+            markRemoteAction(350);
+            try {
+              video.currentTime = expectedSec;
+            } catch {
+              // ignore if media cannot seek yet
+            }
+            video.preservesPitch = true;
+            if (Math.abs(video.playbackRate - basePlaybackRate) > 0.001) {
+              video.playbackRate = basePlaybackRate;
+            }
+          } else if (Math.abs(video.playbackRate - decision.targetRate) > 0.001) {
+            markRemoteAction(300);
+            video.preservesPitch = true;
+            video.playbackRate = decision.targetRate;
           }
         },
       }),
-      [store, isRemoteActionRef]
+      [store, videoElRef, markRemoteAction]
     );
 
     return null;
@@ -277,6 +368,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, videoPlayerProps>(function Vid
   ref
 ) {
   const isRemoteActionRef = useRef(false);
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
 
   const handleVideoPlay = useCallback(
     (e: React.SyntheticEvent<HTMLVideoElement>) => {
@@ -338,6 +430,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, videoPlayerProps>(function Vid
     <Player.Provider>
       <Container className={`media-default-skin media-default-skin--video ${className ?? ''}`}>
         <Video
+          ref={videoElRef}
           src={src}
           playsInline
           onPlay={handleVideoPlay}
@@ -548,7 +641,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, videoPlayerProps>(function Vid
         <MediaGesture type="tap" action="toggleControls" pointer="touch" />
 
         {/* Imperative bridge component to connect ref & Player store */}
-        <VideoPlayerBridge ref={ref} isRemoteActionRef={isRemoteActionRef} />
+        <VideoPlayerBridge ref={ref} isRemoteActionRef={isRemoteActionRef} videoElRef={videoElRef} />
       </Container>
     </Player.Provider>
   );

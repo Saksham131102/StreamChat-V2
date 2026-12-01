@@ -11,6 +11,13 @@ import { RoomMembersDialog } from "@/components/RoomMembersDialog/RoomMembersDia
 import { RoomChat } from "@/components/RoomChat/RoomChat";
 import VideoPlayer, { type VideoPlayerHandle, type MediaSyncPayload } from "@/components/VideoPlayer/VideoPlayer";
 import { disconnectSocket, getSocket } from "@/lib/socket";
+import {
+  MonotonicClockEstimator,
+  computeExpectedMediaTime,
+  evaluateDriftCorrection,
+  type RoomPlaybackAnchor,
+  type SyncStatus,
+} from "@/lib/syncMath";
 import type { IRoom, IRoomMember } from "@/types/IRoom";
 import type { IMedia } from "@/types/media";
 import {
@@ -41,6 +48,16 @@ export default function RoomPage() {
   const isHost = testingRole === "host";
   const playerRef = useRef<VideoPlayerHandle>(null);
 
+  // Clock sync + authoritative room playback anchor state
+  const clockRef = useRef<MonotonicClockEstimator>(new MonotonicClockEstimator());
+  const anchorRef = useRef<RoomPlaybackAnchor | null>(null);
+  const wasNudgingRef = useRef(false);
+  const lastReanchorTsRef = useRef(0);
+  const showControlNoticeRef = useRef(showControlNotice);
+  showControlNoticeRef.current = showControlNotice;
+  const [rttMs, setRttMs] = useState<number>(0);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("synced");
+
   // Private room joining state
   const [isPasswordRequired, setIsPasswordRequired] = useState(false);
   const [roomPassword, setRoomPassword] = useState("");
@@ -51,6 +68,13 @@ export default function RoomPage() {
   // Reset when switching rooms or role changes
   useEffect(() => {
     setShowControlNotice(!isHost);
+    if (isHost) {
+      wasNudgingRef.current = false;
+      setSyncStatus("synced");
+      if (playerRef.current) {
+        playerRef.current.setPlaybackRate(anchorRef.current?.playbackRate ?? 1);
+      }
+    }
   }, [isHost, roomId]);
 
   // Handler — this click is what "unlocks" programmatic play() for this <video> element
@@ -62,13 +86,30 @@ export default function RoomPage() {
       // events) will no longer be blocked.
       await playerRef.current?.play();
       // Immediately pause again — we don't want playback to actually start
-      // here, just to satisfy the gesture requirement. There may be a very
-      // brief single-frame flash; acceptable trade-off for unlocking autoplay.
+      // here, just to satisfy the gesture requirement.
       playerRef.current?.pause();
     } catch (err) {
       console.error("[RoomPage] Failed to prime playback:", err);
     } finally {
+      showControlNoticeRef.current = false;
       setShowControlNotice(false);
+      // Immediately snap to the live authoritative anchor if one arrived while overlay was open
+      if (!isHost && anchorRef.current && playerRef.current) {
+        const anchor = anchorRef.current;
+        const expectedSec = computeExpectedMediaTime(anchor, clockRef.current.getServerNow());
+        void playerRef.current.syncState(
+          {
+            type: "sync",
+            currentTime: anchor.anchorTime,
+            anchorTime: anchor.anchorTime,
+            anchorServerTs: anchor.anchorServerTs,
+            paused: anchor.paused,
+            playbackRate: anchor.playbackRate,
+          },
+          expectedSec,
+          true
+        );
+      }
     }
   };
 
@@ -233,20 +274,51 @@ export default function RoomPage() {
     navigate("/browse/home");
   };
 
-  // ── Real-time participant updates via Socket ──────────────────────────────
-  const handleUserJoined = (user: { userId: string; username: string }) => {
-    // If we are host, broadcast current playback state immediately so the new participant catches up!
-    if (isHost && playerRef.current && authUser?._id && roomId) {
+  // ── Host Action Broadcasting ──────────────────────────────────────────────
+  const handleHostMediaAction = useCallback(
+    (action: MediaSyncPayload) => {
+      if (!isHost || !roomId || !authUser?._id) return;
+
+      const paused =
+        action.type === "pause"
+          ? true
+          : action.type === "play"
+            ? false
+            : Boolean(action.paused);
+      const playbackRate = action.playbackRate ?? 1;
+
+      // Track authoritative timeline locally so the host can detect its own stalls
+      anchorRef.current = {
+        anchorTime: action.currentTime,
+        anchorServerTs: clockRef.current.getServerNow(),
+        paused,
+        playbackRate,
+      };
+
       const socket = getSocket(authUser._id, authUser.username);
       if (socket.connected) {
         socket.emit("media_sync", {
           roomId,
-          type: "sync",
-          currentTime: playerRef.current.getCurrentTime(),
-          paused: playerRef.current.getPaused(),
-          playbackRate: playerRef.current.getPlaybackRate(),
+          ...action,
+          paused,
+          playbackRate,
+          hostRttMs: clockRef.current.getMinRttMs(),
         });
       }
+    },
+    [isHost, roomId, authUser?._id, authUser?.username]
+  );
+
+  // ── Real-time participant updates via Socket ──────────────────────────────
+  const handleUserJoined = (user: { userId: string; username: string }) => {
+    // If we are host, broadcast current playback state immediately so the new participant catches up!
+    if (isHost && playerRef.current && authUser?._id && roomId) {
+      handleHostMediaAction({
+        type: "sync",
+        currentTime: playerRef.current.getCurrentTime(),
+        paused: playerRef.current.getPaused(),
+        playbackRate: playerRef.current.getPlaybackRate(),
+      });
     }
 
     setRoom((prev) => {
@@ -278,24 +350,11 @@ export default function RoomPage() {
     });
   };
 
-  // ── Host Action Broadcasting ──────────────────────────────────────────────
-  const handleHostMediaAction = useCallback(
-    (action: MediaSyncPayload) => {
-      if (!isHost || !roomId || !authUser?._id) return;
-      const socket = getSocket(authUser._id, authUser.username);
-      if (socket.connected) {
-        socket.emit("media_sync", {
-          roomId,
-          ...action,
-        });
-      }
-    },
-    [isHost, roomId, authUser?._id, authUser?.username]
-  );
-
   // New effect — owns the actual socket lifecycle for "in this room"
   useEffect(() => {
     if (!authUser?._id || !authUser?.username) return;
+    anchorRef.current = null;
+    wasNudgingRef.current = false;
     const socket = getSocket(authUser._id, authUser.username);
     if (!socket.connected) {
       socket.connect();
@@ -306,23 +365,115 @@ export default function RoomPage() {
     };
   }, [authUser?._id, authUser?.username, roomId]);
 
+  // ── Cristian's Algorithm Clock Sync (clock:ping / clock:pong) ─────────────
+  useEffect(() => {
+    if (!authUser?._id || !authUser?.username || !roomId) return;
+    const socket = getSocket(authUser._id, authUser.username);
+
+    const burstTimers: number[] = [];
+    let recalibrateInterval: number | null = null;
+
+    const clearClockTimers = () => {
+      for (const id of burstTimers) window.clearTimeout(id);
+      burstTimers.length = 0;
+      if (recalibrateInterval !== null) {
+        window.clearInterval(recalibrateInterval);
+        recalibrateInterval = null;
+      }
+    };
+
+    const sendPing = () => {
+      if (socket.connected) {
+        socket.emit("clock:ping", {
+          clientTs: performance.now(),
+          lastRttMs: clockRef.current.getMinRttMs(),
+        });
+      }
+    };
+
+    const startClockSync = () => {
+      clearClockTimers();
+      clockRef.current.reset();
+      // Burst 4 pings (150ms apart) on connect to lock min-RTT offset fast
+      for (let i = 0; i < 4; i++) {
+        const tid = window.setTimeout(sendPing, i * 150);
+        burstTimers.push(tid);
+      }
+      // Steady-state recalibration every 20s to prevent oscillator drift
+      recalibrateInterval = window.setInterval(sendPing, 20_000);
+    };
+
+    const handlePong = (payload: { clientTs: number; serverTs: number }) => {
+      if (typeof payload?.clientTs !== "number" || typeof payload?.serverTs !== "number") {
+        return;
+      }
+      const { minRttMs } = clockRef.current.recordPong(
+        payload.clientTs,
+        payload.serverTs,
+        performance.now()
+      );
+      setRttMs(minRttMs);
+    };
+
+    socket.on("connect", startClockSync);
+    socket.on("disconnect", clearClockTimers);
+    socket.on("clock:pong", handlePong);
+
+    if (socket.connected) {
+      startClockSync();
+    }
+
+    return () => {
+      clearClockTimers();
+      socket.off("connect", startClockSync);
+      socket.off("disconnect", clearClockTimers);
+      socket.off("clock:pong", handlePong);
+    };
+  }, [authUser?._id, authUser?.username, roomId]);
+
   // ── Socket.IO Real-Time Video Sync ────────────────────────────────────────
   useEffect(() => {
     if (!authUser?._id || !authUser?.username || !roomId) return;
     const socket = getSocket(authUser._id, authUser.username);
 
-    // Viewer handler: sync local video to host instructions
+    // Viewer handler: store server-stamped anchor and project exact expected time
     const handleMediaSync = (payload: MediaSyncPayload) => {
       if (isHost) return; // Host ignores incoming sync events
+      const anchorTime =
+        typeof payload.anchorTime === "number" ? payload.anchorTime : payload.currentTime;
+      const anchorServerTs =
+        typeof payload.anchorServerTs === "number"
+          ? payload.anchorServerTs
+          : clockRef.current.getServerNow();
+      const paused =
+        payload.type === "pause"
+          ? true
+          : payload.type === "play"
+            ? false
+            : Boolean(payload.paused);
+      const playbackRate =
+        typeof payload.playbackRate === "number" && payload.playbackRate > 0
+          ? payload.playbackRate
+          : 1;
+
+      const anchor: RoomPlaybackAnchor = {
+        anchorTime,
+        anchorServerTs,
+        paused,
+        playbackRate,
+      };
+      anchorRef.current = anchor;
+      wasNudgingRef.current = false;
+
       if (!playerRef.current) return;
-      playerRef.current.syncState(payload);
+      const expectedSec = computeExpectedMediaTime(anchor, clockRef.current.getServerNow());
+      void playerRef.current.syncState(payload, expectedSec, !showControlNoticeRef.current);
     };
 
     // Host handler: answer sync requests from new participants
     const handleRequestMediaSync = () => {
       if (!isHost || !playerRef.current) return;
-      socket.emit("media_sync", {
-        roomId,
+      handleHostMediaAction({
         type: "sync",
         currentTime: playerRef.current.getCurrentTime(),
         paused: playerRef.current.getPaused(),
@@ -333,44 +484,100 @@ export default function RoomPage() {
     socket.on("media_sync", handleMediaSync);
     socket.on("request_media_sync", handleRequestMediaSync);
 
-    // If Viewer: request latest media state from the host on join/connect
+    // If Viewer: request latest media state from Valkey cache / host on join/connect
+    const handleConnectSyncRequest = () => {
+      socket.emit("request_media_sync", { roomId });
+    };
+
     if (!isHost) {
       if (socket.connected) {
         socket.emit("request_media_sync", { roomId });
       } else {
-        socket.once("connect", () => {
-          socket.emit("request_media_sync", { roomId });
-        });
+        socket.once("connect", handleConnectSyncRequest);
       }
     }
 
     return () => {
       socket.off("media_sync", handleMediaSync);
       socket.off("request_media_sync", handleRequestMediaSync);
+      socket.off("connect", handleConnectSyncRequest);
     };
-  }, [authUser?._id, authUser?.username, roomId, isHost]);
+  }, [authUser?._id, authUser?.username, roomId, isHost, handleHostMediaAction]);
 
-  // ── Periodic Sync Heartbeat (Host only) ────────────────────────────────────
+  // ── 250ms Continuous Proportional Drift Control & Host Stall Re-Anchor ────
   useEffect(() => {
-    if (!isHost || !roomId || !authUser?._id) return;
+    if (!roomId || !authUser?._id) return;
 
-    const interval = setInterval(() => {
-      if (playerRef.current && !playerRef.current.getPaused()) {
-        const socket = getSocket(authUser._id, authUser.username);
-        if (socket.connected) {
-          socket.emit("media_sync", {
-            roomId,
-            type: "sync",
-            currentTime: playerRef.current.getCurrentTime(),
+    const interval = window.setInterval(() => {
+      const player = playerRef.current;
+      if (!player || player.getReadyState() < 1) return;
+
+      const serverNow = clockRef.current.getServerNow();
+
+      if (!isHost) {
+        const anchor = anchorRef.current;
+        if (!anchor) return;
+
+        const expectedSec = computeExpectedMediaTime(anchor, serverNow);
+        const actualSec = player.getCurrentTime();
+        const shouldPlay = !anchor.paused;
+        const isBuffering = player.isBuffering();
+
+        const decision = evaluateDriftCorrection({
+          expectedSec,
+          actualSec,
+          shouldPlay,
+          playbackRate: anchor.playbackRate,
+          wasNudging: wasNudgingRef.current,
+          isBuffering,
+        });
+
+        wasNudgingRef.current = decision.action === "nudge";
+        player.applyDriftCorrection(
+          expectedSec,
+          anchor.playbackRate,
+          shouldPlay,
+          decision,
+          !showControlNoticeRef.current
+        );
+
+        setSyncStatus((prev) => (prev === decision.syncStatus ? prev : decision.syncStatus));
+      } else {
+        // Host self-stall detection: if host's own player buffered/drifted >300ms
+        // from the room anchor while playing, silently re-anchor everyone.
+        const isPaused = player.getPaused();
+        const isBuffering = player.isBuffering();
+        if (isPaused || isBuffering) return;
+
+        const actualSec = player.getCurrentTime();
+        const playbackRate = player.getPlaybackRate();
+
+        if (!anchorRef.current) {
+          anchorRef.current = {
+            anchorTime: actualSec,
+            anchorServerTs: serverNow,
             paused: false,
-            playbackRate: playerRef.current.getPlaybackRate(),
+            playbackRate,
+          };
+          return;
+        }
+
+        const expectedSec = computeExpectedMediaTime(anchorRef.current, serverNow);
+        const now = Date.now();
+        if (Math.abs(expectedSec - actualSec) > 0.3 && now - lastReanchorTsRef.current >= 2200) {
+          lastReanchorTsRef.current = now;
+          handleHostMediaAction({
+            type: "sync",
+            currentTime: actualSec,
+            paused: false,
+            playbackRate,
           });
         }
       }
-    }, 5000);
+    }, 250);
 
-    return () => clearInterval(interval);
-  }, [isHost, roomId, authUser?._id, authUser?.username]);
+    return () => window.clearInterval(interval);
+  }, [isHost, roomId, authUser?._id, handleHostMediaAction]);
 
   if (loading) {
     return (
@@ -551,9 +758,38 @@ export default function RoomPage() {
           <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-neutral-950 border border-neutral-900 shadow-2xl group">
             {/* Live syncing breathe dot */}
             <div className="absolute top-4 left-4 z-40 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 flex items-center gap-2 text-[10px] font-black text-neutral-300 uppercase tracking-widest select-none">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping absolute" />
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 relative" />
-              <span>Live Sync Active</span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full animate-ping absolute ${
+                  syncStatus === "buffering"
+                    ? "bg-amber-500"
+                    : syncStatus === "nudging" || syncStatus === "seeking"
+                      ? "bg-purple-500"
+                      : "bg-emerald-500"
+                }`}
+              />
+              <span
+                className={`w-2.5 h-2.5 rounded-full relative ${
+                  syncStatus === "buffering"
+                    ? "bg-amber-500"
+                    : syncStatus === "nudging" || syncStatus === "seeking"
+                      ? "bg-purple-500"
+                      : "bg-emerald-500"
+                }`}
+              />
+              <span>
+                {syncStatus === "nudging"
+                  ? "Syncing"
+                  : syncStatus === "seeking"
+                    ? "Catching Up"
+                    : syncStatus === "buffering"
+                      ? "Buffering"
+                      : "Live Sync Active"}
+              </span>
+              {rttMs > 0 && (
+                <span className="text-neutral-400 font-mono normal-case tracking-normal">
+                  · {rttMs}ms
+                </span>
+              )}
             </div>
 
             {/* Video Player */}

@@ -18,7 +18,7 @@ export const getSocket = (userId: string, username: string): Socket => {
         username,
       },
       query: token ? { token } : {},
-      transports: ["websocket", "polling"],
+      transports: ["websocket"],
       autoConnect: false,
     });
   }
