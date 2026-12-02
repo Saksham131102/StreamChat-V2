@@ -41,18 +41,16 @@ const WatchPartyButton = ({ mediaId }: WatchPartyButtonProps) => {
 
   return (
     <Dialog>
-      <DialogTrigger>
-        <button
-          className="bg-purple-600 hover:bg-purple-700 text-white px-4 sm:px-8 py-2 sm:py-2.5 text-xs sm:text-sm rounded-lg font-bold flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-purple-600/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-600"
-        >
-          <FaUsers /> Watch Party
-        </button>
+      <DialogTrigger
+        className="bg-purple-600 hover:bg-purple-700 text-white px-4 sm:px-8 py-2 sm:py-2.5 text-xs sm:text-sm rounded-lg font-bold flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-purple-600/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-600"
+      >
+        <FaUsers /> Watch Party
       </DialogTrigger>
-      <DialogContent className="max-w-md p-6 sm:p-8 bg-black/95 backdrop-blur-md border border-gray-600 text-white rounded-2xl shadow-2xl">
-        <DialogTitle className="text-2xl font-bold mb-1">Create Watch Party</DialogTitle>
-        <p className="text-sm text-gray-400 mb-6">Host a synchronized movie night with friends.</p>
+      <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-8 bg-black/95 backdrop-blur-md border border-gray-600 text-white rounded-2xl shadow-2xl">
+        <DialogTitle className="text-xl sm:text-2xl font-bold mb-1">Create Watch Party</DialogTitle>
+        <p className="text-xs sm:text-sm text-gray-400 mb-5 sm:mb-6">Host a synchronized movie night with friends.</p>
 
-        <form onSubmit={handleCreateRoom} className="space-y-5">
+        <form onSubmit={handleCreateRoom} className="space-y-4 sm:space-y-5">
           {/* Room Name Field */}
           <div>
             <label className="block text-sm text-gray-300 font-medium mb-2">Room Name</label>
@@ -62,7 +60,7 @@ const WatchPartyButton = ({ mediaId }: WatchPartyButtonProps) => {
               value={roomName}
               onChange={(e) => setRoomName(e.target.value)}
               placeholder="e.g. Weekend Movie Night"
-              className="w-full px-4 py-3 rounded-lg bg-transparent border border-gray-500 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-colors"
+              className="w-full px-4 py-3 rounded-lg bg-transparent border border-gray-500 text-base sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-colors"
             />
           </div>
 
@@ -105,7 +103,7 @@ const WatchPartyButton = ({ mediaId }: WatchPartyButtonProps) => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Set a secret password"
-                className="w-full px-4 py-3 rounded-lg bg-transparent border border-gray-500 text-white placeholder-gray-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-colors"
+                className="w-full px-4 py-3 rounded-lg bg-transparent border border-gray-500 text-base sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-colors"
               />
             </div>
           )}

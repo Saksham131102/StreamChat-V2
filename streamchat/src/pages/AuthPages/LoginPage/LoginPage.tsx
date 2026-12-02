@@ -3,15 +3,23 @@ import { ArrowLeft, Eye, EyeOff, Lock, User, Shield } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import audienceImg from "../../../assets/img/audienceImg.png";
 
-import { useForm } from "react-hook-form";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useLogin } from "../../../hooks/auth/useLogin";
+import { showFormValidationToast } from "@/lib/formToast";
 
 // Defining validation schema
 const LoginSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email is required")
+    .email("Invalid email address"),
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .min(8, "Password must be at least 8 characters"),
 });
 
 type LoginFormData = z.infer<typeof LoginSchema>;
@@ -36,14 +44,17 @@ const LoginPage = () => {
   });
 
   const onSubmit = async (data: LoginFormData) => {
-    console.log(data);
     await login(data);
   };
 
+  const onInvalid = (formErrors: FieldErrors<LoginFormData>) => {
+    showFormValidationToast(formErrors);
+  };
+
   return (
-    <div className={`min-h-screen bg-black`}>
+    <div className={`relative min-h-dvh bg-black overflow-x-hidden`}>
       {/* Background Image */}
-      <div className="absolute inset-0">
+      <div className="fixed inset-0">
         <img
           src={audienceImg}
           alt="Login Background"
@@ -53,12 +64,12 @@ const LoginPage = () => {
       </div>
 
       {/* Content */}
-      <div className="relative z-10 min-h-screen flex items-center justify-center px-4">
+      <div className="relative z-10 min-h-dvh flex items-center justify-center px-4 py-6 sm:py-8">
         <div className="w-full max-w-md">
           {/* Back Button */}
           <button
             onClick={() => navigate("/")}
-            className="mb-2 flex items-center text-white hover:text-gray-300 transition-colors"
+            className="mb-3 flex items-center text-white hover:text-gray-300 transition-colors cursor-pointer"
           >
             <ArrowLeft size={20} className="mr-2" />
             Back
@@ -66,7 +77,7 @@ const LoginPage = () => {
 
           {/* Login Card */}
           <div
-            className={`bg-transparent border border-gray-400 backdrop-blur-sm rounded-2xl shadow-2xl p-8`}
+            className={`bg-black/40 border border-gray-400/70 backdrop-blur-md rounded-2xl shadow-2xl p-5 sm:p-8`}
           >
             {/* Header */}
             <div className="text-center mb-8">
@@ -117,7 +128,7 @@ const LoginPage = () => {
             </div>
 
             {/* Login Form */}
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+            <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate className="space-y-6">
               {/* Email Field */}
               <div>
                 <label
@@ -141,7 +152,7 @@ const LoginPage = () => {
                     onClick={() => clearErrors("email")}
                     aria-invalid={errors.email ? "true" : "false"}
                     placeholder="Enter your email"
-                    className={`w-full pl-10 pr-4 py-3 rounded-lg border bg-transparent border-gray-400 text-white placeholder-gray-300 ${
+                    className={`w-full pl-10 pr-4 py-3 rounded-lg border bg-transparent border-gray-400 text-base sm:text-sm text-white placeholder-gray-300 ${
                       userType === "user"
                         ? "focus:border-red-500"
                         : "focus:border-purple-700"
@@ -178,7 +189,7 @@ const LoginPage = () => {
                     onClick={() => clearErrors("password")}
                     aria-invalid={errors.password ? "true" : "false"}
                     placeholder="Enter your password"
-                    className={`w-full pl-10 pr-12 py-3 rounded-lg border bg-transparent border-gray-400 text-white placeholder-gray-300 ${
+                    className={`w-full pl-10 pr-12 py-3 rounded-lg border bg-transparent border-gray-400 text-base sm:text-sm text-white placeholder-gray-300 ${
                       userType === "user"
                         ? "focus:border-red-500"
                         : "focus:border-purple-700"
@@ -224,14 +235,14 @@ const LoginPage = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`w-full py-3 px-4 rounded-lg font-semibold text-white transition-all duration-200 transform hover:scale-105 hover:cursor-pointer ${
+                className={`w-full py-3 px-4 rounded-lg font-semibold text-white transition-all duration-200 active:scale-[0.98] sm:hover:scale-[1.02] hover:cursor-pointer ${
                   userType === "admin"
                     ? "bg-linear-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800"
                     : "bg-linear-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800"
                 } shadow-lg hover:shadow-xl`}
               >
                 {isSubmitting ? (
-                  "Loging in..."
+                  "Logging in..."
                 ) : (
                   <>Sign In as {userType === "admin" ? "Admin" : "User"}</>
                 )}

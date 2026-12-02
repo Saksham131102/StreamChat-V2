@@ -61,21 +61,24 @@ const LandingPage = () => {
               </div>
             </div>
 
-            {/* CTA Buttons — full-width on xs, auto from sm */}
-            <div className="flex flex-row gap-4 justify-center items-center w-full">
+            {/* CTA Buttons — full-width stacked on xs, row from sm */}
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center w-full">
               <Link
                 to="/signin"
-                className="group bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white px-8 py-4 rounded-full font-semibold text-lg flex items-center justify-center transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                className="group w-full sm:w-auto max-w-xs sm:max-w-none bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white px-6 sm:px-8 py-3.5 sm:py-4 rounded-full font-semibold text-base sm:text-lg flex items-center justify-center transition-all duration-300 sm:hover:scale-105 active:scale-[0.98] shadow-lg hover:shadow-xl"
               >
                 <Play
-                  className="mr-3 group-hover:scale-110 transition-transform"
-                  size={24}
+                  className="mr-2.5 sm:mr-3 group-hover:scale-110 transition-transform"
+                  size={20}
                 />
                 Get Started
               </Link>
-              <button className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white px-8 py-4 rounded-full font-semibold text-lg border border-white/20 hover:border-white/40 transition-all duration-300">
+              <a
+                href="#features"
+                className="w-full sm:w-auto max-w-xs sm:max-w-none bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white px-6 sm:px-8 py-3.5 sm:py-4 rounded-full font-semibold text-base sm:text-lg border border-white/20 hover:border-white/40 transition-all duration-300 text-center"
+              >
                 Learn More
-              </button>
+              </a>
             </div>
           </div>
 
@@ -90,6 +93,7 @@ const LandingPage = () => {
 
       {/* ── FEATURES ── */}
       <section
+        id="features"
         className={`py-16 sm:py-20 ${isDark ? "bg-black" : "bg-gray-50"} transition-colors duration-500`}
       >
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">

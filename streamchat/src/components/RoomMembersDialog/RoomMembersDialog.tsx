@@ -37,7 +37,7 @@ export function RoomMembersDialog({
           </button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-md w-full bg-[#0d0d0d] text-white border border-neutral-800 p-6 rounded-2xl shadow-2xl">
+      <DialogContent className="max-w-md w-full max-h-[85dvh] overflow-y-auto bg-[#0d0d0d] text-white border border-neutral-800 p-4 sm:p-6 rounded-2xl shadow-2xl">
         <DialogHeader className="mb-4">
           <DialogTitle className="text-xl font-bold flex items-center gap-2.5 text-neutral-100">
             <Users className="text-purple-500" size={20} />

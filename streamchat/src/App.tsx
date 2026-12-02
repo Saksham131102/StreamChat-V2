@@ -11,12 +11,14 @@ import TvShowsPage from "./pages/AppPages/TvShowsPage";
 import WatchPage from "./pages/WatchPage/WatchPage";
 import { useAuthContext } from "./contexts/authContext";
 import RoomPage from "./pages/RoomPage/RoomPage";
+import { Toaster } from "./components/ui/sonner";
 
 function App() {
   const { authUser } = useAuthContext();
 
   return (
     <main>
+      <Toaster />
       <Routes>
         {/* Public routes */}
         <Route path="/" element={authUser ? <Navigate to="/browse" replace /> : <LandingPage />} />

@@ -218,19 +218,19 @@ export function RoomChat({ roomId, mediaTitle, onUserJoined, onUserLeft, onRoomC
   );
 
   return (
-    <div className="bg-[#070707] border border-neutral-900 rounded-2xl h-[560px] lg:h-[calc(100vh-220px)] min-h-[500px] flex flex-col overflow-hidden shadow-2xl relative">
+    <div className="bg-[#070707] border border-neutral-900 rounded-2xl h-[380px] sm:h-[460px] lg:h-[calc(100vh-200px)] lg:min-h-[500px] flex flex-col overflow-hidden shadow-2xl relative">
       {/* Chat Header */}
-      <div className="px-5 py-4 border-b border-neutral-900 bg-neutral-950 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="text-purple-500" size={18} />
-          <span className="font-bold text-sm text-neutral-200 tracking-tight">
+      <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-b border-neutral-900 bg-neutral-950 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <MessageSquare className="text-purple-500 flex-shrink-0" size={17} />
+          <span className="font-bold text-xs sm:text-sm text-neutral-200 tracking-tight truncate">
             Live Discussion
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
           {/* Connection status badge */}
           <div
-            className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border transition-all duration-300 ${
+            className={`flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border transition-all duration-300 ${
               isConnected
                 ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
                 : "text-neutral-500 bg-neutral-900/60 border-neutral-800/60"
@@ -248,7 +248,7 @@ export function RoomChat({ roomId, mediaTitle, onUserJoined, onUserLeft, onRoomC
               </>
             )}
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+          <div className="hidden sm:flex items-center gap-1.5 text-xs text-neutral-500">
             <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />
             <span>{messages.filter((m) => m.userId !== "system").length} messages</span>
           </div>
@@ -258,7 +258,7 @@ export function RoomChat({ roomId, mediaTitle, onUserJoined, onUserLeft, onRoomC
       {/* Chat Feed */}
       <div
         ref={messagesContainerRef}
-        className="flex-1 overflow-y-auto p-4 space-y-3.5 scrollbar-thin scrollbar-thumb-neutral-800 scrollbar-track-transparent"
+        className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-3.5 scrollbar-thin scrollbar-thumb-neutral-800 scrollbar-track-transparent"
       >
         {messages.map((msg) => {
           const isMe = msg.userId === authUser?._id;
@@ -319,7 +319,7 @@ export function RoomChat({ roomId, mediaTitle, onUserJoined, onUserLeft, onRoomC
       {/* Chat Input Bar */}
       <form
         onSubmit={handleSendMessage}
-        className="p-3.5 bg-neutral-950 border-t border-neutral-950/80 flex items-center gap-2"
+        className="p-2.5 sm:p-3.5 bg-neutral-950 border-t border-neutral-900/80 flex items-center gap-2"
       >
         <input
           type="text"
@@ -327,12 +327,12 @@ export function RoomChat({ roomId, mediaTitle, onUserJoined, onUserLeft, onRoomC
           onChange={(e) => setChatInput(e.target.value)}
           placeholder={isConnected ? "React to the movie…" : "Connecting to chat…"}
           disabled={!isConnected}
-          className="flex-1 bg-neutral-900/60 hover:bg-neutral-900/90 focus:bg-neutral-900 border border-neutral-800/80 focus:border-purple-600/50 rounded-xl px-4 py-3 text-xs sm:text-sm text-neutral-100 placeholder-neutral-500 focus:outline-none transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="flex-1 min-w-0 bg-neutral-900/60 hover:bg-neutral-900/90 focus:bg-neutral-900 border border-neutral-800/80 focus:border-purple-600/50 rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-base sm:text-sm text-neutral-100 placeholder-neutral-500 focus:outline-none transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
         />
         <button
           type="submit"
           disabled={!chatInput.trim() || !isConnected}
-          className="h-10 w-10 flex items-center justify-center bg-purple-600 hover:bg-purple-700 disabled:bg-neutral-900 text-white disabled:text-neutral-600 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 shadow-lg shadow-purple-900/10 disabled:cursor-not-allowed"
+          className="h-10 w-10 flex-shrink-0 flex items-center justify-center bg-purple-600 hover:bg-purple-700 disabled:bg-neutral-900 text-white disabled:text-neutral-600 rounded-xl transition-all duration-200 cursor-pointer active:scale-95 shadow-lg shadow-purple-900/10 disabled:cursor-not-allowed"
         >
           <Send size={15} />
         </button>

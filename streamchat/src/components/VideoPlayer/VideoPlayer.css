@@ -33,7 +33,7 @@
   display: block;
   height: 100%;
   width: 100%;
-  border-radius: var(--media-border-radius, 2rem);
+  border-radius: var(--media-border-radius, 1rem);
   outline: 2px solid transparent;
   outline-offset: 2px;
 
@@ -876,7 +876,7 @@
   --media-surface-outer-border-color: oklch(0 0 0 / 0.1);
   --media-surface-shadow-color: oklch(0 0 0 / 0.15);
   --media-surface-backdrop-filter: blur(16px) saturate(1.5);
-  --media-video-border-radius: var(--media-border-radius, 2rem);
+  --media-video-border-radius: var(--media-border-radius, 1rem);
   --media-controls-transition-duration: 100ms;
   --media-controls-transition-timing-function: ease-out;
   --media-error-dialog-transition-duration: 350ms;

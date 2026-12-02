@@ -470,9 +470,10 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, videoPlayerProps>(function Vid
         <Controls.Root className="media-surface media-controls">
           <Tooltip.Provider>
             {!isHost ? (
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs font-semibold select-none mr-2">
-                <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
-                <span>Host Controlled</span>
+              <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400 text-[10px] sm:text-xs font-semibold select-none mr-1 sm:mr-2 whitespace-nowrap flex-shrink-0">
+                <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-purple-400 animate-pulse" />
+                <span className="sm:hidden">Synced</span>
+                <span className="hidden sm:inline">Host Controlled</span>
               </div>
             ) : (
               <div className="media-button-group">

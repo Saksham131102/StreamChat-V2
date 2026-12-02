@@ -33,7 +33,7 @@ const AppNavbar = () => {
 
   return (
     <>
-      <nav className="p-4 px-6 md:px-10 flex items-center justify-between relative z-50">
+      <nav className="p-4 px-4 sm:px-6 md:px-10 flex items-center justify-between relative z-50">
         {/* Logo */}
         <h1 className="text-2xl font-bold">
           <span className="text-white">Stream</span>

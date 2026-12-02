@@ -593,13 +593,13 @@ export default function RoomPage() {
 
   if (isPasswordRequired) {
     return (
-      <div className="w-full h-[90vh] bg-black text-white flex flex-col items-center justify-center p-6">
-        <div className="max-w-md w-full bg-[#0d0d0d]/90 backdrop-blur-md border border-neutral-800 p-8 rounded-2xl shadow-2xl flex flex-col items-center gap-6">
-          <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500">
-            <Lock size={32} />
+      <div className="w-full min-h-[calc(100dvh-80px)] bg-black text-white flex flex-col items-center justify-center p-4 sm:p-6">
+        <div className="max-w-md w-full bg-[#0d0d0d]/90 backdrop-blur-md border border-neutral-800 p-5 sm:p-8 rounded-2xl shadow-2xl flex flex-col items-center gap-5 sm:gap-6">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500">
+            <Lock size={28} />
           </div>
           <div className="text-center space-y-1">
-            <h2 className="text-xl font-bold tracking-tight">Private Watch Party</h2>
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight">Private Watch Party</h2>
             <p className="text-xs text-neutral-500">This watch party is private and requires a password to join.</p>
           </div>
 
@@ -612,7 +612,7 @@ export default function RoomPage() {
                 value={roomPassword}
                 onChange={(e) => setRoomPassword(e.target.value)}
                 placeholder="Enter room password"
-                className="w-full px-4 py-3 rounded-xl bg-neutral-950 border border-neutral-800 text-white placeholder-neutral-600 focus:outline-none focus:border-purple-500 transition-colors"
+                className="w-full px-4 py-3 rounded-xl bg-neutral-950 border border-neutral-800 text-base sm:text-sm text-white placeholder-neutral-600 focus:outline-none focus:border-purple-500 transition-colors"
               />
             </div>
 
@@ -662,67 +662,39 @@ export default function RoomPage() {
   const hostUsername = hostMember ? hostMember.username : "Host";
 
   return (
-    <div className="w-full min-h-[calc(100vh-80px)] bg-black text-white flex flex-col pb-8 pt-4">
-      {/* ── Testing Sandbox Controller Floating Pill ── */}
-      <div className="fixed bottom-6 left-6 z-50 bg-[#0d0d0d]/90 backdrop-blur-md border border-purple-500/30 p-2.5 rounded-2xl shadow-xl shadow-purple-950/20 flex items-center gap-3">
-        <div className="flex items-center gap-2 px-1 text-[10px] uppercase font-black text-purple-400 tracking-wider">
-          <Sparkles size={12} className="text-purple-400 animate-pulse" />
-          <span>Role Switcher</span>
-        </div>
-        <div className="flex gap-1.5">
-          <button
-            onClick={() => setTestingRole("host")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${testingRole === "host"
-              ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
-              : "bg-neutral-900 hover:bg-neutral-800 text-neutral-400"
-              }`}
-          >
-            Host Mode
-          </button>
-          <button
-            onClick={() => setTestingRole("viewer")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${testingRole === "viewer"
-              ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
-              : "bg-neutral-900 hover:bg-neutral-800 text-neutral-400"
-              }`}
-          >
-            Viewer Mode
-          </button>
-        </div>
-      </div>
-
+    <div className="w-full min-h-[calc(100dvh-72px)] bg-black text-white flex flex-col pb-8 pt-2 sm:pt-4">
       {/* ── Room Details Header Bar ── */}
-      <div className="w-full bg-[#0a0a0a]/60 backdrop-blur-sm border border-neutral-900 rounded-2xl p-4 sm:p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-purple-600/10 border border-purple-600/20 flex items-center justify-center flex-shrink-0 text-purple-400">
-            <Volume2 size={24} className="animate-pulse" />
+      <div className="w-full bg-[#0a0a0a]/60 backdrop-blur-sm border border-neutral-900 rounded-2xl p-3 sm:p-5 mb-3 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="flex items-center sm:items-start gap-3 sm:gap-4 min-w-0">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-purple-600/10 border border-purple-600/20 flex items-center justify-center flex-shrink-0 text-purple-400">
+            <Volume2 className="w-5 h-5 sm:w-6 sm:h-6 animate-pulse" />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-0.5 sm:gap-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-neutral-100">{room.room_name}</h1>
+              <h1 className="text-base sm:text-xl font-bold tracking-tight text-neutral-100 truncate max-w-[200px] sm:max-w-none">
+                {room.room_name}
+              </h1>
               {room.is_private ? (
-                <span className="flex items-center gap-1 text-[10px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 px-2.5 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-[10px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
                   <Lock size={10} /> Private
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-[10px] font-semibold text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2.5 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-[10px] font-semibold text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-full">
                   <Globe size={10} /> Public
                 </span>
               )}
             </div>
             <div className="flex items-center gap-3 text-xs text-neutral-500 font-medium">
               <span className="flex items-center gap-1">
-                <Crown size={12} className="text-amber-500" />
-                <span>Host: <strong className="text-neutral-400">{isHost ? "You" : hostUsername}</strong></span>
+                <Crown size={12} className="text-amber-500 flex-shrink-0" />
+                <span className="truncate">Host: <strong className="text-neutral-400">{isHost ? "You" : hostUsername}</strong></span>
               </span>
-              {/* <span className="text-neutral-700">•</span> */}
-              {/* <span>Code: <strong className="text-neutral-400 tracking-wider bg-neutral-900/60 border border-neutral-800/80 px-2 py-0.5 rounded select-all font-mono">{room.join_code}</strong></span> */}
             </div>
           </div>
         </div>
 
         {/* Member list and Actions */}
-        <div className="flex items-center gap-3 flex-shrink-0">
+        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 flex-shrink-0 flex-wrap">
           <RoomMembersDialog
             room={room}
             onLeaveRoom={handleLeaveRoom}
@@ -733,15 +705,15 @@ export default function RoomPage() {
             <button
               onClick={handleCloseRoom}
               disabled={closing}
-              className="flex items-center gap-2 text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/25 px-4 py-2 rounded-full cursor-pointer transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 sm:gap-2 text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/25 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full cursor-pointer transition-colors disabled:opacity-50"
             >
               <LogOut size={13} />
-              <span>{closing ? "Closing Party..." : "Close Party"}</span>
+              <span>{closing ? "Closing..." : "Close Party"}</span>
             </button>
           ) : (
             <button
               onClick={handleLeaveRoom}
-              className="flex items-center gap-2 text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/25 px-4 py-2 rounded-full cursor-pointer transition-colors"
+              className="flex items-center gap-1.5 sm:gap-2 text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/25 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full cursor-pointer transition-colors"
             >
               <LogOut size={13} />
               <span>Leave Room</span>
@@ -750,134 +722,163 @@ export default function RoomPage() {
         </div>
       </div>
 
-      {/* ── Main Split View Grid ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.75fr_1fr] gap-6 items-start">
-        {/* LEFT COLUMN: Video Player & Media Info */}
-        <div className="space-y-6">
-          {/* Synchronized Player Box */}
-          <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-neutral-950 border border-neutral-900 shadow-2xl group">
-            {/* Live syncing breathe dot */}
-            <div className="absolute top-4 left-4 z-40 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 flex items-center gap-2 text-[10px] font-black text-neutral-300 uppercase tracking-widest select-none">
-              <span
-                className={`w-2.5 h-2.5 rounded-full animate-ping absolute ${
-                  syncStatus === "buffering"
-                    ? "bg-amber-500"
-                    : syncStatus === "nudging" || syncStatus === "seeking"
-                      ? "bg-purple-500"
-                      : "bg-emerald-500"
-                }`}
-              />
-              <span
-                className={`w-2.5 h-2.5 rounded-full relative ${
-                  syncStatus === "buffering"
-                    ? "bg-amber-500"
-                    : syncStatus === "nudging" || syncStatus === "seeking"
-                      ? "bg-purple-500"
-                      : "bg-emerald-500"
-                }`}
-              />
-              <span>
-                {syncStatus === "nudging"
-                  ? "Syncing"
-                  : syncStatus === "seeking"
-                    ? "Catching Up"
-                    : syncStatus === "buffering"
-                      ? "Buffering"
-                      : "Live Sync Active"}
-              </span>
-              {rttMs > 0 && (
-                <span className="text-neutral-400 font-mono normal-case tracking-normal">
-                  · {rttMs}ms
-                </span>
-              )}
-            </div>
-
-            {/* Video Player */}
-            <VideoPlayer
-              ref={playerRef}
-              src={media.media_assets.trailer.url}
-              poster={media.media_assets.backdrop.url}
-              className="w-full h-full"
-              isHost={isHost}
-              onMediaAction={handleHostMediaAction}
+      {/* ── Main Split View Grid ──
+           Mobile order: Video Player → Live Chat → Media Info (so viewers can watch & chat without scrolling past synopsis).
+           Desktop (lg+) order: Left column [Video Player + Media Info], Right column [Live Chat]. */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.75fr_1fr] gap-4 sm:gap-6 items-start">
+        {/* 1. Synchronized Video Player */}
+        <div className="lg:col-start-1 lg:row-start-1 relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-neutral-950 border border-neutral-900 shadow-2xl group">
+          {/* Live syncing breathe dot */}
+          <div className="absolute top-2.5 left-2.5 sm:top-4 sm:left-4 z-40 bg-black/65 backdrop-blur-md px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-full border border-white/10 flex items-center gap-1.5 sm:gap-2 text-[9px] sm:text-[10px] font-black text-neutral-300 uppercase tracking-wider sm:tracking-widest select-none">
+            <span
+              className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full animate-ping absolute ${
+                syncStatus === "buffering"
+                  ? "bg-amber-500"
+                  : syncStatus === "nudging" || syncStatus === "seeking"
+                    ? "bg-purple-500"
+                    : "bg-emerald-500"
+              }`}
             />
-
-            {!isHost && showControlNotice && (
-              <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center gap-4 p-6 text-center">
-                <div className="w-14 h-14 rounded-2xl bg-purple-600/10 border border-purple-600/20 flex items-center justify-center text-purple-400">
-                  <Crown size={26} />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-lg font-bold text-neutral-100">
-                    {isHost ? "You" : hostUsername} is controlling playback
-                  </h3>
-                  <p className="text-xs text-neutral-400 max-w-xs">
-                    Play, pause, and seek are synced automatically from the host — just sit back and watch.
-                  </p>
-                </div>
-                <button
-                  onClick={handleDismissControlNotice}
-                  className="px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold rounded-xl transition-all active:scale-95 cursor-pointer"
-                >
-                  Got it
-                </button>
-              </div>
+            <span
+              className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full relative ${
+                syncStatus === "buffering"
+                  ? "bg-amber-500"
+                  : syncStatus === "nudging" || syncStatus === "seeking"
+                    ? "bg-purple-500"
+                    : "bg-emerald-500"
+              }`}
+            />
+            <span>
+              {syncStatus === "nudging"
+                ? "Syncing"
+                : syncStatus === "seeking"
+                  ? "Catching Up"
+                  : syncStatus === "buffering"
+                    ? "Buffering"
+                    : "Live Sync"}
+            </span>
+            {rttMs > 0 && (
+              <span className="text-neutral-400 font-mono normal-case tracking-normal">
+                · {rttMs}ms
+              </span>
             )}
           </div>
 
-          {/* Media Info Section */}
-          <div className="bg-[#070707] border border-neutral-900 rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col gap-1 border-b border-neutral-900 pb-4">
-              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">{media.title}</h2>
-              <div className="flex flex-wrap gap-2 mt-2">
-                {media.genres.map((g) => (
-                  <span
-                    key={g}
-                    className="text-[10px] border border-neutral-800 text-neutral-400 px-3 py-1 rounded-full bg-neutral-900/60 font-semibold"
-                  >
-                    {g}
-                  </span>
-                ))}
+          {/* Video Player */}
+          <VideoPlayer
+            ref={playerRef}
+            src={media.media_assets.trailer.url}
+            poster={media.media_assets.backdrop.url}
+            className="w-full h-full"
+            isHost={isHost}
+            onMediaAction={handleHostMediaAction}
+          />
+
+          {!isHost && showControlNotice && (
+            <div className="absolute inset-0 z-50 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center gap-2 sm:gap-4 p-3 sm:p-6 text-center">
+              <div className="w-9 h-9 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-purple-600/10 border border-purple-600/20 flex items-center justify-center text-purple-400 flex-shrink-0">
+                <Crown className="w-4 h-4 sm:w-6 sm:h-6" />
               </div>
+              <div className="space-y-0.5 sm:space-y-1">
+                <h3 className="text-sm sm:text-lg font-bold text-neutral-100 leading-tight">
+                  {isHost ? "You" : hostUsername} is controlling playback
+                </h3>
+                <p className="text-[11px] sm:text-xs text-neutral-400 max-w-xs leading-snug">
+                  Play, pause, and seek sync automatically from the host.
+                </p>
+              </div>
+              <button
+                onClick={handleDismissControlNotice}
+                className="px-4 py-1.5 sm:px-5 sm:py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-bold rounded-xl transition-all active:scale-95 cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* 2. Live Chat (right below video on mobile, right column on desktop) */}
+        <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 w-full">
+          <RoomChat
+            roomId={room._id}
+            mediaTitle={media.title}
+            onUserJoined={handleUserJoined}
+            onUserLeft={handleUserLeft}
+            onRoomClosed={handleRoomClosed}
+          />
+        </div>
+
+        {/* 3. Media Info Section */}
+        <div className="lg:col-start-1 lg:row-start-2 bg-[#070707] border border-neutral-900 rounded-2xl p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col gap-1 border-b border-neutral-900 pb-3 sm:pb-4">
+            <h2 className="text-lg sm:text-2xl font-black text-white tracking-tight">{media.title}</h2>
+            <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-1.5 sm:mt-2">
+              {media.genres.map((g) => (
+                <span
+                  key={g}
+                  className="text-[10px] border border-neutral-800 text-neutral-400 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-neutral-900/60 font-semibold"
+                >
+                  {g}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-4 sm:gap-6 pt-1">
+            {/* Synopsis */}
+            <div className="space-y-1.5 sm:space-y-2">
+              <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-widest">Synopsis</h3>
+              <p className="text-xs sm:text-sm leading-relaxed text-neutral-300 font-light">{media.description}</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-6 pt-1">
-              {/* Synopsis */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-widest">Synopsis</h3>
-                <p className="text-sm leading-relaxed text-neutral-300 font-light">{media.description}</p>
-              </div>
-
-              {/* Cast & Details */}
-              <div className="space-y-3.5 text-xs border-t md:border-t-0 md:border-l border-neutral-900 pt-4 md:pt-0 md:pl-6">
-                <div>
-                  <h4 className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-1.5">Details</h4>
-                  {media.director && (
-                    <div className="mb-2">
-                      <span className="text-neutral-500">Director: </span>
-                      <span className="text-neutral-300 font-semibold">{media.director}</span>
-                    </div>
-                  )}
-                  {media.cast?.length > 0 && (
-                    <div>
-                      <span className="text-neutral-500">Cast: </span>
-                      <span className="text-neutral-300 font-semibold leading-relaxed">{media.cast.slice(0, 4).join(", ")}</span>
-                    </div>
-                  )}
-                </div>
+            {/* Cast & Details */}
+            <div className="space-y-3 text-xs border-t md:border-t-0 md:border-l border-neutral-900 pt-3 sm:pt-4 md:pt-0 md:pl-6">
+              <div>
+                <h4 className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-1.5">Details</h4>
+                {media.director && (
+                  <div className="mb-2">
+                    <span className="text-neutral-500">Director: </span>
+                    <span className="text-neutral-300 font-semibold">{media.director}</span>
+                  </div>
+                )}
+                {media.cast?.length > 0 && (
+                  <div>
+                    <span className="text-neutral-500">Cast: </span>
+                    <span className="text-neutral-300 font-semibold leading-relaxed">{media.cast.slice(0, 4).join(", ")}</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* RIGHT COLUMN: Live Chat */}
-        <RoomChat
-          roomId={room._id}
-          mediaTitle={media.title}
-          onUserJoined={handleUserJoined}
-          onUserLeft={handleUserLeft}
-          onRoomClosed={handleRoomClosed}
-        />
+      {/* ── Testing Sandbox Controller (inline on mobile so it never covers chat input, floating on desktop) ── */}
+      <div className="mt-4 lg:mt-0 lg:fixed lg:bottom-6 lg:left-6 z-40 bg-[#0d0d0d]/95 backdrop-blur-md border border-purple-500/30 p-2 sm:p-2.5 rounded-2xl shadow-xl shadow-purple-950/20 flex items-center justify-between sm:justify-start gap-2 sm:gap-3 w-full sm:w-fit">
+        <div className="flex items-center gap-1.5 sm:gap-2 px-1 text-[10px] uppercase font-black text-purple-400 tracking-wider">
+          <Sparkles size={12} className="text-purple-400 animate-pulse flex-shrink-0" />
+          <span>Role Switcher</span>
+        </div>
+        <div className="flex gap-1.5">
+          <button
+            onClick={() => setTestingRole("host")}
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${testingRole === "host"
+              ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
+              : "bg-neutral-900 hover:bg-neutral-800 text-neutral-400"
+              }`}
+          >
+            Host Mode
+          </button>
+          <button
+            onClick={() => setTestingRole("viewer")}
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${testingRole === "viewer"
+              ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
+              : "bg-neutral-900 hover:bg-neutral-800 text-neutral-400"
+              }`}
+          >
+            Viewer Mode
+          </button>
+        </div>
       </div>
     </div>
   );

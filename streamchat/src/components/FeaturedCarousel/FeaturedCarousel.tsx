@@ -74,7 +74,7 @@ function Slide({ media, isActive }: SlideProps) {
       <div className="absolute inset-0 bg-gradient-to-t from-[#080714]/60 via-transparent to-transparent" />
 
       {/* Content */}
-      <div className="absolute bottom-0 left-0 p-5 sm:p-7 md:p-9 max-w-[80%] sm:max-w-[65%] md:max-w-[58%] space-y-2 sm:space-y-3">
+      <div className="absolute bottom-0 left-0 p-4 pb-8 sm:p-7 md:p-9 max-w-[90%] sm:max-w-[65%] md:max-w-[58%] space-y-2 sm:space-y-3">
         {/* Badge */}
         {/* <span className="inline-flex items-center gap-1.5 text-[11px] font-medium tracking-widest uppercase bg-white/10 border border-white/20 backdrop-blur-sm text-white px-3 py-1.5 rounded-full">
           {badge}
@@ -143,7 +143,7 @@ function Slide({ media, isActive }: SlideProps) {
             <DialogTrigger className="flex items-center justify-center w-10 h-10 rounded-xl border border-white/20 bg-white/5 hover:bg-white/15 text-white transition-all duration-200 cursor-pointer">
               <MoreIcon />
             </DialogTrigger>
-            <DialogContent className="max-w-4xl h-[85vh] p-0 bg-[#0a0a0a] text-white ring-1 ring-white/10 overflow-hidden border-none shadow-2xl">
+            <DialogContent className="max-w-4xl h-[85dvh] max-h-[90dvh] p-0 bg-[#0a0a0a] text-white ring-1 ring-white/10 overflow-hidden border-none shadow-2xl">
               <MediaDetailDialog media={media} />
             </DialogContent>
           </Dialog>
@@ -199,6 +199,7 @@ export default function FeaturedCarousel() {
   const elapsedRef  = useRef(0);             // ms consumed in the current slide's 5s window
   const lastTickRef = useRef<number | null>(null); // timestamp of the previous RAF frame
   const totalRef    = useRef(total);
+  const touchStartXRef = useRef<number | null>(null);
 
   // Keep totalRef in sync so the RAF callback always sees the latest value
   // without being listed as a dependency (which would restart the loop)
@@ -287,6 +288,22 @@ export default function FeaturedCarousel() {
       className="relative w-full rounded-2xl overflow-hidden shadow-[0_40px_100px_rgba(0,0,0,0.7)] select-none"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onTouchStart={(e) => {
+        touchStartXRef.current = e.touches[0]?.clientX ?? null;
+        setIsHovered(true);
+      }}
+      onTouchEnd={(e) => {
+        const startX = touchStartXRef.current;
+        const endX = e.changedTouches[0]?.clientX ?? null;
+        touchStartXRef.current = null;
+        setIsHovered(false);
+        if (startX !== null && endX !== null) {
+          const deltaX = startX - endX;
+          if (Math.abs(deltaX) > 40) {
+            goTo(deltaX > 0 ? current + 1 : current - 1);
+          }
+        }
+      }}
     >
       {/* Track */}
       <div
@@ -299,7 +316,7 @@ export default function FeaturedCarousel() {
       </div>
 
       {/* Dot indicators */}
-      <div className="absolute bottom-5 right-6 flex items-center gap-1.5 z-10">
+      <div className="absolute bottom-3 right-3 sm:bottom-5 sm:right-6 flex items-center gap-1 sm:gap-1.5 z-10">
         {slides.map((_, i) => (
           <button
             key={i}
