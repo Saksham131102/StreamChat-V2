@@ -8,6 +8,7 @@ import { getMediaById } from "@/api/media";
 import { getRoomByIdAPI, joinRoomAPI, closeRoomAPI } from "@/api/room";
 import { useAuthContext } from "@/contexts/authContext";
 import { RoomMembersDialog } from "@/components/RoomMembersDialog/RoomMembersDialog";
+import { ShareRoomButton } from "@/components/ShareRoomButton/ShareRoomButton";
 import { RoomChat } from "@/components/RoomChat/RoomChat";
 import VideoPlayer, { type VideoPlayerHandle, type MediaSyncPayload } from "@/components/VideoPlayer/VideoPlayer";
 import { disconnectSocket, getSocket } from "@/lib/socket";
@@ -695,11 +696,19 @@ export default function RoomPage() {
 
         {/* Member list and Actions */}
         <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 flex-shrink-0 flex-wrap">
-          <RoomMembersDialog
-            room={room}
-            onLeaveRoom={handleLeaveRoom}
-            onCloseRoom={handleCloseRoom}
-          />
+          <div className="flex items-center gap-2">
+            <RoomMembersDialog
+              room={room}
+              onLeaveRoom={handleLeaveRoom}
+              onCloseRoom={handleCloseRoom}
+            />
+            <ShareRoomButton
+              roomId={room._id}
+              roomName={room.room_name}
+              mediaTitle={media.title}
+              isPrivate={room.is_private}
+            />
+          </div>
 
           {isHost ? (
             <button

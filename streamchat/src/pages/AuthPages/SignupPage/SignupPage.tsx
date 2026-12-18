@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, Shield, User } from "lucide-react";
 import { useState } from "react";
 import { useForm, type FieldErrors } from "react-hook-form";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import * as z from "zod";
 import audienceImg from "../../../assets/img/audienceImg.png";
 import { useSignup } from "../../../hooks/auth/useSignup";
@@ -36,6 +36,7 @@ type SignupFormData = z.infer<typeof SignupSchema>;
 const SignupPage = () => {
   const {signup} = useSignup();
   const navigate = useNavigate();
+  const location = useLocation();
   const [userType, setUserType] = useState<"user" | "admin">("user");
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] =
@@ -372,7 +373,7 @@ const SignupPage = () => {
 
             {/* Login Link */}
             <Link
-              to="/signin"
+              to={`/signin${location.search}`}
               className={`block w-full text-center py-3 px-4 rounded-lg border-2 font-semibold transition-all duration-200
                 border-gray-600 text-gray-300 hover:border-gray-500
               `}

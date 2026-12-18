@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import LandingPage from "./pages/LandingPage/LandingPage";
 import LoginPage from "./pages/AuthPages/LoginPage/LoginPage";
 import SignupPage from "./pages/AuthPages/SignupPage/SignupPage";
@@ -12,9 +12,12 @@ import WatchPage from "./pages/WatchPage/WatchPage";
 import { useAuthContext } from "./contexts/authContext";
 import RoomPage from "./pages/RoomPage/RoomPage";
 import { Toaster } from "./components/ui/sonner";
+import { getSafeRedirectPath } from "./lib/authRedirect";
 
 function App() {
   const { authUser } = useAuthContext();
+  const location = useLocation();
+  const postAuthTarget = getSafeRedirectPath(location.search);
 
   return (
     <main>
@@ -22,8 +25,8 @@ function App() {
       <Routes>
         {/* Public routes */}
         <Route path="/" element={authUser ? <Navigate to="/browse" replace /> : <LandingPage />} />
-        <Route path="/signin" element={authUser ? <Navigate to="/browse" replace /> : <LoginPage />} />
-        <Route path="/signup" element={authUser ? <Navigate to="/browse" replace /> : <SignupPage />} />
+        <Route path="/signin" element={authUser ? <Navigate to={postAuthTarget} replace /> : <LoginPage />} />
+        <Route path="/signup" element={authUser ? <Navigate to={postAuthTarget} replace /> : <SignupPage />} />
 
         {/* Protected routes — requires auth */}
         <Route element={<ProtectedRoute />}>

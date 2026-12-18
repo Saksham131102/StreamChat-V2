@@ -1,4 +1,5 @@
 import axios from "axios";
+import { buildSignInRedirectUrl } from "@/lib/authRedirect";
 
 // Create an Axios instance configured for our API gateway
 export const apiClient = axios.create({
@@ -111,8 +112,9 @@ apiClient.interceptors.response.use(
         localStorage.removeItem("accessToken");
         localStorage.removeItem("user");
         
-        // redirect to login page
-        window.location.href = "/signin";
+        // redirect to login page while preserving the current room/page URL
+        const intended = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        window.location.href = buildSignInRedirectUrl(intended);
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

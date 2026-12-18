@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Lock, User, Shield } from "lucide-react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import audienceImg from "../../../assets/img/audienceImg.png";
 
 import { useForm, type FieldErrors } from "react-hook-form";
@@ -27,6 +27,7 @@ type LoginFormData = z.infer<typeof LoginSchema>;
 const LoginPage = () => {
   const {login} = useLogin();
   const navigate = useNavigate();
+  const location = useLocation();
   const [userType, setUserType] = useState<"user" | "admin">("user");
   const [showPassword, setShowPassword] = useState<boolean>(false);
 
@@ -260,7 +261,7 @@ const LoginPage = () => {
 
             {/* Sign Up Link */}
             <Link
-              to="/signup"
+              to={`/signup${location.search}`}
               className={`block w-full text-center py-3 px-4 rounded-lg border-2 font-semibold transition-all duration-200
                 border-gray-600 text-gray-300 hover:border-gray-500
               `}
