@@ -5,12 +5,15 @@ import {
   useParams
 } from "react-router-dom";
 import { getMediaById } from "@/api/media";
-import { getRoomByIdAPI, joinRoomAPI, closeRoomAPI } from "@/api/room";
+import { getRoomByIdAPI, joinRoomAPI, closeRoomAPI, updateRoomVideoAPI } from "@/api/room";
 import { useAuthContext } from "@/contexts/authContext";
 import { RoomMembersDialog } from "@/components/RoomMembersDialog/RoomMembersDialog";
 import { ShareRoomButton } from "@/components/ShareRoomButton/ShareRoomButton";
 import { RoomChat } from "@/components/RoomChat/RoomChat";
 import VideoPlayer, { type VideoPlayerHandle, type MediaSyncPayload } from "@/components/VideoPlayer/VideoPlayer";
+import YouTubePlayer from "@/components/YouTubePlayer/YouTubePlayer";
+import { resolveMediaPlaybackSource } from "@/lib/mediaSource";
+import { extractYouTubeVideoId } from "@/lib/youtubeApi";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import {
   MonotonicClockEstimator,
@@ -21,13 +24,18 @@ import {
 } from "@/lib/syncMath";
 import type { IRoom, IRoomMember } from "@/types/IRoom";
 import type { IMedia } from "@/types/media";
+import { toast } from "sonner";
 import {
   Crown,
+  ExternalLink,
   Globe,
+  Link2,
   Lock,
   LogOut,
+  RefreshCw,
   ShieldAlert,
   Volume2,
+  Youtube,
 } from "lucide-react";
 
 export default function RoomPage() {
@@ -62,6 +70,21 @@ export default function RoomPage() {
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // YouTube Watch Party state
+  const [activeYouTubeTitle, setActiveYouTubeTitle] = useState("");
+  const [switchUrlInput, setSwitchUrlInput] = useState("");
+  const [switchingVideo, setSwitchingVideo] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+
+  const isYouTubeRoom = room?.source_type === "youtube";
+  const catalogSource = resolveMediaPlaybackSource(media);
+  const activeYouTubeId = isYouTubeRoom
+    ? room?.youtube_video_id || null
+    : catalogSource?.kind === "youtube"
+      ? catalogSource.youtubeId
+      : null;
+  const isYouTubePlayback = Boolean(activeYouTubeId);
 
   // Reset when switching rooms or role changes
   useEffect(() => {
@@ -145,52 +168,60 @@ export default function RoomPage() {
           host_id: roomData.host_id,
           is_private: roomData.is_private,
           media_id: roomData.media_id,
+          source_type: roomData.source_type === "youtube" ? "youtube" : "catalog",
+          youtube_video_id: roomData.youtube_video_id || "",
+          youtube_title: roomData.youtube_title || "",
           participants: participantsMapped,
           playback_status: roomData.playback_status || "playing",
           created_at: roomData.created_at || new Date().toISOString(),
           updated_at: roomData.updated_at || new Date().toISOString(),
         };
 
-        // Fetch media asset
+        // Fetch media asset for catalog rooms; YouTube rooms don't need a MongoDB Media doc
         let mediaData: IMedia | null = null;
-        try {
-          const res = await getMediaById(roomData.media_id);
-          mediaData = res.data.data;
-        } catch (err) {
-          console.error("Could not fetch media item:", err);
-          // Try standard movie fallback if specific ID fails
+        if (roomObj.source_type !== "youtube") {
           try {
-            const resFallback = await getMediaById("679f2fe4e8be5a0459c5d140");
-            mediaData = resFallback.data.data;
-          } catch {
-            // If all fail, we will create a placeholder media
-            mediaData = {
-              _id: roomData.media_id || "placeholder-media-id",
-              title: "Sintel (Watch Party Edition)",
-              type: "movie",
-              genres: ["Fantasy", "Animation", "Adventure"],
-              language: "English",
-              release_date: new Date().toISOString(),
-              created_at: new Date().toISOString(),
-              description: "A beautiful open-source movie about a lone warrior, Sintel, who searches for her lost dragon companion. On her journey, she faces dangerous beasts and steep obstacles in an immersive fantasy world.",
-              trending_score: 95,
-              view_count: 852000,
-              is_featured: true,
-              cast: ["Halina Reijn", "Thom Hoffman"],
-              director: "Colin Levy",
-              search_tags: ["sintel", "fantasy", "dragon"],
-              media_assets: {
-                poster: { public_id: "sintel_poster", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg" },
-                backdrop: { public_id: "sintel_backdrop", url: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=1600" },
-                trailer: { public_id: "sintel_trailer", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4" }
-              }
-            };
+            const res = await getMediaById(roomData.media_id);
+            mediaData = res.data.data;
+          } catch (err) {
+            console.error("Could not fetch media item:", err);
+            // Try standard movie fallback if specific ID fails
+            try {
+              const resFallback = await getMediaById("679f2fe4e8be5a0459c5d140");
+              mediaData = resFallback.data.data;
+            } catch {
+              // If all fail, we will create a placeholder media
+              mediaData = {
+                _id: roomData.media_id || "placeholder-media-id",
+                title: "Sintel (Watch Party Edition)",
+                type: "movie",
+                genres: ["Fantasy", "Animation", "Adventure"],
+                language: "English",
+                release_date: new Date().toISOString(),
+                created_at: new Date().toISOString(),
+                description: "A beautiful open-source movie about a lone warrior, Sintel, who searches for her lost dragon companion. On her journey, she faces dangerous beasts and steep obstacles in an immersive fantasy world.",
+                trending_score: 95,
+                view_count: 852000,
+                is_featured: true,
+                cast: ["Halina Reijn", "Thom Hoffman"],
+                director: "Colin Levy",
+                search_tags: ["sintel", "fantasy", "dragon"],
+                media_assets: {
+                  poster: { public_id: "sintel_poster", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg" },
+                  backdrop: { public_id: "sintel_backdrop", url: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=1600" },
+                  trailer: { public_id: "sintel_trailer", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4" }
+                }
+              };
+            }
           }
         }
 
         if (isMounted) {
           setRoom(roomObj);
           setMedia(mediaData);
+          if (roomObj.source_type === "youtube") {
+            setActiveYouTubeTitle(roomObj.youtube_title || "");
+          }
         }
       } catch (err: any) {
         console.error("Initialization error:", err);
@@ -266,6 +297,59 @@ export default function RoomPage() {
       alert("The watch party has been closed by the host.");
     }
     navigate("/browse/home");
+  };
+
+  const handleSwitchYouTubeVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!roomId || !isHost || switchingVideo) return;
+    setSwitchError(null);
+
+    const nextId = extractYouTubeVideoId(switchUrlInput);
+    if (!nextId) {
+      setSwitchError("Enter a valid YouTube link or 11-character video ID.");
+      return;
+    }
+
+    if (nextId === room?.youtube_video_id) {
+      setSwitchError("This video is already playing in the room.");
+      return;
+    }
+
+    try {
+      setSwitchingVideo(true);
+      const res = await updateRoomVideoAPI(roomId, { youtube_video_id: nextId });
+      if (res.data?.status === "success") {
+        anchorRef.current = null;
+        wasNudgingRef.current = false;
+        setSyncStatus("synced");
+        setActiveYouTubeTitle("");
+        setSwitchUrlInput("");
+        setRoom((prev) =>
+          prev
+            ? {
+                ...prev,
+                youtube_video_id: nextId,
+                youtube_title: "",
+              }
+            : prev
+        );
+        toast.success("Switched YouTube video for everyone in the room.");
+      } else {
+        setSwitchError(res.data?.message || "Failed to switch video.");
+      }
+    } catch (err: unknown) {
+      const apiMessage =
+        typeof err === "object" &&
+        err !== null &&
+        "response" in err &&
+        typeof (err as { response?: { data?: { message?: unknown } } }).response?.data?.message ===
+          "string"
+          ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
+          : null;
+      setSwitchError(apiMessage || "Failed to switch video.");
+    } finally {
+      setSwitchingVideo(false);
+    }
   };
 
   // ── Host Action Broadcasting ──────────────────────────────────────────────
@@ -475,8 +559,34 @@ export default function RoomPage() {
       });
     };
 
+    // Live YouTube video switcher event from realtime_service
+    const handleRoomVideoChanged = (payload: {
+      roomId?: string;
+      youtube_video_id?: string;
+      youtube_title?: string;
+    }) => {
+      if (!payload?.youtube_video_id) return;
+      anchorRef.current = null;
+      wasNudgingRef.current = false;
+      setSyncStatus("synced");
+      setActiveYouTubeTitle(payload.youtube_title || "");
+      setRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              youtube_video_id: payload.youtube_video_id,
+              youtube_title: payload.youtube_title || "",
+            }
+          : prev
+      );
+      if (!isHost) {
+        toast.info("The host switched to a new YouTube video.");
+      }
+    };
+
     socket.on("media_sync", handleMediaSync);
     socket.on("request_media_sync", handleRequestMediaSync);
+    socket.on("room_video_changed", handleRoomVideoChanged);
 
     // If Viewer: request latest media state from Valkey cache / host on join/connect
     const handleConnectSyncRequest = () => {
@@ -494,6 +604,7 @@ export default function RoomPage() {
     return () => {
       socket.off("media_sync", handleMediaSync);
       socket.off("request_media_sync", handleRequestMediaSync);
+      socket.off("room_video_changed", handleRoomVideoChanged);
       socket.off("connect", handleConnectSyncRequest);
     };
   }, [authUser?._id, authUser?.username, roomId, isHost, handleHostMediaAction]);
@@ -524,6 +635,7 @@ export default function RoomPage() {
           playbackRate: anchor.playbackRate,
           wasNudging: wasNudgingRef.current,
           isBuffering,
+          mode: isYouTubePlayback ? "discrete" : "continuous",
         });
 
         wasNudgingRef.current = decision.action === "nudge";
@@ -537,8 +649,9 @@ export default function RoomPage() {
 
         setSyncStatus((prev) => (prev === decision.syncStatus ? prev : decision.syncStatus));
       } else {
-        // Host self-stall detection: if host's own player buffered/drifted >300ms
-        // from the room anchor while playing, silently re-anchor everyone.
+        // Host self-stall & YouTube seek detection: if host's own player buffered
+        // or jumped >300ms from the room anchor while playing, re-anchor everyone.
+        // Large jumps (>1.5s) bypass the 2.2s stall cooldown so rapid YouTube scrubbing syncs immediately.
         const isPaused = player.getPaused();
         const isBuffering = player.isBuffering();
         if (isPaused || isBuffering) return;
@@ -557,11 +670,13 @@ export default function RoomPage() {
         }
 
         const expectedSec = computeExpectedMediaTime(anchorRef.current, serverNow);
+        const drift = Math.abs(expectedSec - actualSec);
+        const isLargeJump = drift > 1.5;
         const now = Date.now();
-        if (Math.abs(expectedSec - actualSec) > 0.3 && now - lastReanchorTsRef.current >= 2200) {
+        if (drift > 0.3 && (isLargeJump || now - lastReanchorTsRef.current >= 2200)) {
           lastReanchorTsRef.current = now;
           handleHostMediaAction({
-            type: "sync",
+            type: isLargeJump ? "seek" : "sync",
             currentTime: actualSec,
             paused: false,
             playbackRate,
@@ -571,7 +686,7 @@ export default function RoomPage() {
     }, 250);
 
     return () => window.clearInterval(interval);
-  }, [isHost, roomId, authUser?._id, handleHostMediaAction]);
+  }, [isHost, isYouTubePlayback, roomId, authUser?._id, handleHostMediaAction]);
 
   if (loading) {
     return (
@@ -636,7 +751,7 @@ export default function RoomPage() {
     );
   }
 
-  if (error || !room || !media) {
+  if (error || !room || (!media && room.source_type !== "youtube")) {
     return (
       <div className="w-full h-[90vh] bg-black text-white flex flex-col items-center justify-center gap-4 p-6 text-center">
         <ShieldAlert size={48} className="text-red-500" />
@@ -654,42 +769,72 @@ export default function RoomPage() {
 
   const hostMember = room.participants.find((p) => p._id === room.host_id);
   const hostUsername = hostMember ? hostMember.username : "Host";
+  const displayTitle = isYouTubeRoom
+    ? activeYouTubeTitle || room.youtube_title || "YouTube Watch Party"
+    : media?.title || room.room_name;
 
   return (
     <div className="w-full min-h-[calc(100dvh-72px)] bg-black text-white flex flex-col pb-8 pt-2 sm:pt-4">
       {/* ── Room Details Header Bar ── */}
-      <div className="w-full bg-[#0a0a0a]/60 backdrop-blur-sm border border-neutral-900 rounded-2xl p-3 sm:p-5 mb-3 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <div className="flex items-center sm:items-start gap-3 sm:gap-4 min-w-0">
+      <div className="w-full bg-[#0a0a0a]/60 backdrop-blur-sm border border-neutral-900 rounded-2xl p-3 sm:p-5 mb-3 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-purple-600/10 border border-purple-600/20 flex items-center justify-center flex-shrink-0 text-purple-400">
             <Volume2 className="w-5 h-5 sm:w-6 sm:h-6 animate-pulse" />
           </div>
-          <div className="flex flex-col gap-0.5 sm:gap-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-xl font-bold tracking-tight text-neutral-100 truncate max-w-[200px] sm:max-w-none">
+          <div className="flex flex-col gap-1 min-w-0 flex-1">
+            {/* Row 1: Room Name + Public/Private pill */}
+            <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+              <h1 className="text-base sm:text-xl font-bold tracking-tight text-neutral-100 truncate">
                 {room.room_name}
               </h1>
               {room.is_private ? (
-                <span className="flex items-center gap-1 text-[10px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-[10px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full shrink-0">
                   <Lock size={10} /> Private
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-[10px] font-semibold text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-[10px] font-semibold text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-full shrink-0">
                   <Globe size={10} /> Public
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-3 text-xs text-neutral-500 font-medium">
-              <span className="flex items-center gap-1">
+
+            {/* Row 2: Host + Source badge */}
+            <div className="flex items-center gap-2 text-xs text-neutral-500 font-medium min-w-0">
+              <span className="flex items-center gap-1 min-w-0 truncate">
                 <Crown size={12} className="text-amber-500 flex-shrink-0" />
-                <span className="truncate">Host: <strong className="text-neutral-400">{isHost ? "You" : hostUsername}</strong></span>
+                <span className="truncate">
+                  <span className="hidden sm:inline">Host: </span>
+                  <strong className="text-neutral-300">{isHost ? "You" : hostUsername}</strong>
+                </span>
               </span>
+              {(isYouTubeRoom || catalogSource) && (
+                <span className="text-neutral-700 select-none">·</span>
+              )}
+              {isYouTubeRoom ? (
+                <span className="flex items-center gap-1 text-[10px] font-semibold text-red-400 bg-red-600/15 border border-red-500/30 px-2 py-0.5 rounded-full shrink-0">
+                  <Youtube size={11} /> YouTube
+                </span>
+              ) : catalogSource ? (
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
+                    catalogSource.isFullStream
+                      ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/25"
+                      : "text-amber-400 bg-amber-500/10 border-amber-500/25"
+                  }`}
+                >
+                  <span className="sm:hidden">
+                    {catalogSource.isFullStream ? "Full HD" : "Trailer"}
+                  </span>
+                  <span className="hidden sm:inline">{catalogSource.label}</span>
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
 
-        {/* Member list and Actions */}
-        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 flex-shrink-0 flex-wrap">
-          <div className="flex items-center gap-2">
+        {/* Member list and Actions — always a clean single row on mobile */}
+        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 flex-shrink-0 border-t border-neutral-900/80 pt-2.5 sm:border-t-0 sm:pt-0">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <RoomMembersDialog
               room={room}
               onLeaveRoom={handleLeaveRoom}
@@ -698,7 +843,7 @@ export default function RoomPage() {
             <ShareRoomButton
               roomId={room._id}
               roomName={room.room_name}
-              mediaTitle={media.title}
+              mediaTitle={displayTitle}
               inviterName={authUser?.username || hostUsername}
               isPrivate={room.is_private}
             />
@@ -708,18 +853,26 @@ export default function RoomPage() {
             <button
               onClick={handleCloseRoom}
               disabled={closing}
-              className="flex items-center gap-1.5 sm:gap-2 text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/25 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full cursor-pointer transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/25 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               <LogOut size={13} />
-              <span>{closing ? "Closing..." : "Close Party"}</span>
+              <span>
+                {closing ? "Closing..." : (
+                  <>
+                    Close<span className="hidden sm:inline"> Party</span>
+                  </>
+                )}
+              </span>
             </button>
           ) : (
             <button
               onClick={handleLeaveRoom}
-              className="flex items-center gap-1.5 sm:gap-2 text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/25 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full cursor-pointer transition-colors"
+              className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/25 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full cursor-pointer transition-colors whitespace-nowrap"
             >
               <LogOut size={13} />
-              <span>Leave Room</span>
+              <span>
+                Leave<span className="hidden sm:inline"> Room</span>
+              </span>
             </button>
           )}
         </div>
@@ -767,15 +920,30 @@ export default function RoomPage() {
             )}
           </div>
 
-          {/* Video Player */}
-          <VideoPlayer
-            ref={playerRef}
-            src={media.media_assets.trailer.url}
-            poster={media.media_assets.backdrop.url}
-            className="w-full h-full"
-            isHost={isHost}
-            onMediaAction={handleHostMediaAction}
-          />
+          {/* Video Player (R2 HLS / MP4 or YouTube IFrame) */}
+          {activeYouTubeId ? (
+            <YouTubePlayer
+              ref={playerRef}
+              videoId={activeYouTubeId}
+              className="w-full h-full"
+              isHost={isHost}
+              onMediaAction={handleHostMediaAction}
+              onVideoTitle={(title) => setActiveYouTubeTitle(title)}
+            />
+          ) : (
+            <VideoPlayer
+              ref={playerRef}
+              src={
+                catalogSource?.kind === "video"
+                  ? catalogSource.url
+                  : media?.media_assets.trailer.url
+              }
+              poster={media?.media_assets.backdrop.url}
+              className="w-full h-full"
+              isHost={isHost}
+              onMediaAction={handleHostMediaAction}
+            />
+          )}
 
           {!isHost && showControlNotice && (
             <div className="absolute inset-0 z-50 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center gap-2 sm:gap-4 p-3 sm:p-6 text-center">
@@ -804,7 +972,7 @@ export default function RoomPage() {
         <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 w-full">
           <RoomChat
             roomId={room._id}
-            mediaTitle={media.title}
+            mediaTitle={displayTitle}
             onUserJoined={handleUserJoined}
             onUserLeft={handleUserLeft}
             onRoomClosed={handleRoomClosed}
@@ -812,48 +980,113 @@ export default function RoomPage() {
         </div>
 
         {/* 3. Media Info Section */}
-        <div className="lg:col-start-1 lg:row-start-2 bg-[#070707] border border-neutral-900 rounded-2xl p-4 sm:p-6 space-y-4">
-          <div className="flex flex-col gap-1 border-b border-neutral-900 pb-3 sm:pb-4">
-            <h2 className="text-lg sm:text-2xl font-black text-white tracking-tight">{media.title}</h2>
-            <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-1.5 sm:mt-2">
-              {media.genres.map((g) => (
-                <span
-                  key={g}
-                  className="text-[10px] border border-neutral-800 text-neutral-400 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-neutral-900/60 font-semibold"
+        {isYouTubeRoom ? (
+          <div className="lg:col-start-1 lg:row-start-2 bg-[#070707] border border-neutral-900 rounded-2xl p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-900 pb-3 sm:pb-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-400 mb-1">
+                  <Youtube className="w-4 h-4" />
+                  <span>YouTube Watch Party</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-black text-white tracking-tight truncate">
+                  {displayTitle}
+                </h2>
+              </div>
+              {activeYouTubeId && (
+                <a
+                  href={`https://www.youtube.com/watch?v=${activeYouTubeId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-400 hover:text-white bg-neutral-900/80 border border-neutral-800 px-3 py-1.5 rounded-lg transition-colors w-fit shrink-0"
                 >
-                  {g}
-                </span>
-              ))}
+                  <span>Open on YouTube</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
+
+            {isHost ? (
+              <form onSubmit={handleSwitchYouTubeVideo} className="space-y-2.5">
+                <label className="block text-xs font-bold uppercase tracking-widest text-neutral-400">
+                  Switch YouTube Video (Live for Everyone)
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Link2 className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={switchUrlInput}
+                      onChange={(e) => {
+                        setSwitchUrlInput(e.target.value);
+                        if (switchError) setSwitchError(null);
+                      }}
+                      placeholder="Paste a new YouTube link or video ID..."
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/70 transition-colors"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={switchingVideo || !switchUrlInput.trim()}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${switchingVideo ? "animate-spin" : ""}`} />
+                    <span>{switchingVideo ? "Switching..." : "Load Video"}</span>
+                  </button>
+                </div>
+                {switchError && (
+                  <p className="text-xs text-red-400 font-medium">{switchError}</p>
+                )}
+              </form>
+            ) : (
+              <p className="text-xs sm:text-sm text-neutral-400">
+                Synced with <strong className="text-neutral-200">{hostUsername}</strong>. If the host switches videos, your player will update automatically.
+              </p>
+            )}
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-4 sm:gap-6 pt-1">
-            {/* Synopsis */}
-            <div className="space-y-1.5 sm:space-y-2">
-              <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-widest">Synopsis</h3>
-              <p className="text-xs sm:text-sm leading-relaxed text-neutral-300 font-light">{media.description}</p>
+        ) : media ? (
+          <div className="lg:col-start-1 lg:row-start-2 bg-[#070707] border border-neutral-900 rounded-2xl p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col gap-1 border-b border-neutral-900 pb-3 sm:pb-4">
+              <h2 className="text-lg sm:text-2xl font-black text-white tracking-tight">{media.title}</h2>
+              <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-1.5 sm:mt-2">
+                {media.genres.map((g) => (
+                  <span
+                    key={g}
+                    className="text-[10px] border border-neutral-800 text-neutral-400 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-neutral-900/60 font-semibold"
+                  >
+                    {g}
+                  </span>
+                ))}
+              </div>
             </div>
 
-            {/* Cast & Details */}
-            <div className="space-y-3 text-xs border-t md:border-t-0 md:border-l border-neutral-900 pt-3 sm:pt-4 md:pt-0 md:pl-6">
-              <div>
-                <h4 className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-1.5">Details</h4>
-                {media.director && (
-                  <div className="mb-2">
-                    <span className="text-neutral-500">Director: </span>
-                    <span className="text-neutral-300 font-semibold">{media.director}</span>
-                  </div>
-                )}
-                {media.cast?.length > 0 && (
-                  <div>
-                    <span className="text-neutral-500">Cast: </span>
-                    <span className="text-neutral-300 font-semibold leading-relaxed">{media.cast.slice(0, 4).join(", ")}</span>
-                  </div>
-                )}
+            <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-4 sm:gap-6 pt-1">
+              {/* Synopsis */}
+              <div className="space-y-1.5 sm:space-y-2">
+                <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-widest">Synopsis</h3>
+                <p className="text-xs sm:text-sm leading-relaxed text-neutral-300 font-light">{media.description}</p>
+              </div>
+
+              {/* Cast & Details */}
+              <div className="space-y-3 text-xs border-t md:border-t-0 md:border-l border-neutral-900 pt-3 sm:pt-4 md:pt-0 md:pl-6">
+                <div>
+                  <h4 className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-1.5">Details</h4>
+                  {media.director && (
+                    <div className="mb-2">
+                      <span className="text-neutral-500">Director: </span>
+                      <span className="text-neutral-300 font-semibold">{media.director}</span>
+                    </div>
+                  )}
+                  {media.cast?.length > 0 && (
+                    <div>
+                      <span className="text-neutral-500">Cast: </span>
+                      <span className="text-neutral-300 font-semibold leading-relaxed">{media.cast.slice(0, 4).join(", ")}</span>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        ) : null}
       </div>
     </div>
   );

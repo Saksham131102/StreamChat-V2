@@ -35,10 +35,17 @@ import {
   type RenderProp
 } from '@videojs/react';
 import { Video, videoFeatures } from '@videojs/react/video';
+import { HlsVideo } from '@videojs/react/media/hls-video';
 import type { DriftDecision } from '@/lib/syncMath';
 import "./VideoPlayer.css";
 
 const SEEK_TIME = 10;
+const HLS_CONFIG = {
+  maxBufferLength: 30,
+  backBufferLength: 30,
+};
+
+const isHlsUrl = (url?: string): boolean => Boolean(url && /\.m3u8($|[?#])/i.test(url));
 
 export const Player = createPlayer({ features: videoFeatures });
 
@@ -426,18 +433,33 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, videoPlayerProps>(function Vid
     [isHost, onMediaAction]
   );
 
+  const useHls = isHlsUrl(src);
+
   return (
     <Player.Provider>
       <Container className={`media-default-skin media-default-skin--video ${className ?? ''}`}>
-        <Video
-          ref={videoElRef}
-          src={src}
-          playsInline
-          onPlay={handleVideoPlay}
-          onPause={handleVideoPause}
-          onSeeked={handleVideoSeeked}
-          onRateChange={handleVideoRateChange}
-        />
+        {useHls ? (
+          <HlsVideo
+            ref={videoElRef}
+            src={src}
+            config={HLS_CONFIG}
+            playsInline
+            onPlay={handleVideoPlay}
+            onPause={handleVideoPause}
+            onSeeked={handleVideoSeeked}
+            onRateChange={handleVideoRateChange}
+          />
+        ) : (
+          <Video
+            ref={videoElRef}
+            src={src}
+            playsInline
+            onPlay={handleVideoPlay}
+            onPause={handleVideoPause}
+            onSeeked={handleVideoSeeked}
+            onRateChange={handleVideoRateChange}
+          />
+        )}
 
         {poster && (
           <Poster src={isString(poster) ? poster : undefined} render={isRenderProp(poster) ? poster : undefined} />

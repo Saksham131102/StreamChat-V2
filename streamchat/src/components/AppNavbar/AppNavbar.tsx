@@ -13,6 +13,7 @@ import {
 import { LogOut, Menu, X, Home, Film, Tv, MonitorPlay } from "lucide-react";
 import { useAuthContext } from "@/contexts/authContext";
 import { useLogout } from "@/hooks/auth/useLogout";
+import { YouTubeWatchPartyButton } from "@/components/YouTubeWatchPartyButton/YouTubeWatchPartyButton";
 
 const navLinks = [
   { to: "/browse/home",     label: "Home",     Icon: Home },
@@ -49,8 +50,9 @@ const AppNavbar = () => {
           ))}
         </div>
 
-        {/* Desktop Profile — hidden below md */}
-        <div className="hidden md:flex">
+        {/* Desktop Actions & Profile — hidden below md */}
+        <div className="hidden md:flex items-center gap-4">
+          <YouTubeWatchPartyButton variant="navbar" />
           <DropdownMenu>
             <DropdownMenuTrigger className="rounded-full cursor-pointer outline-none">
               <Avatar className="size-8">
@@ -149,6 +151,13 @@ const AppNavbar = () => {
               {label}
             </NavLink>
           ))}
+          <div className="pt-2">
+            <YouTubeWatchPartyButton
+              variant="drawer"
+              onOpen={() => setDrawerOpen(false)}
+              onSuccess={() => setDrawerOpen(false)}
+            />
+          </div>
         </div>
 
         {/* Account Links */}

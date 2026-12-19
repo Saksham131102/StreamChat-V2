@@ -9,7 +9,10 @@ export interface IRoom {
   room_name: string;
   host_id: string;
   is_private: boolean;
-  media_id: string;
+  media_id?: string;
+  source_type?: "catalog" | "youtube";
+  youtube_video_id?: string;
+  youtube_title?: string;
   participants: IRoomMember[];
   playback_status: "waiting" | "playing" | "paused" | "ended";
   created_at: string;

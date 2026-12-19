@@ -102,6 +102,8 @@ export function computeExpectedMediaTime(
   return Math.max(0, anchor.anchorTime + elapsedSec * anchor.playbackRate);
 }
 
+export type DriftCorrectionMode = "continuous" | "discrete";
+
 export interface DriftDecision {
   action: "none" | "nudge" | "seek";
   targetRate: number;
@@ -110,10 +112,11 @@ export interface DriftDecision {
 }
 
 /**
- * Proportional playbackRate drift controller with Schmitt-trigger hysteresis:
- * - Hard seek beyond 550ms while playing (or > 250ms while paused)
- * - Enter gentle proportional rate nudge at >= 100ms, release below 35ms
- * - Clamps rate adjustment between ±1.5% and ±5% so voices/music stay natural
+ * Drift controller supporting two modes:
+ * - "continuous" (HTML5 / HLS): proportional playbackRate nudging (±1.5%..±5%)
+ *   between 100ms (release < 35ms) and 550ms, hard seek beyond 550ms (or > 250ms paused).
+ * - "discrete" (YouTube IFrame API): wider deadzone (< 750ms playing, <= 350ms paused)
+ *   followed by a single clean seekTo() to avoid jarring ±25% discrete speed jumps.
  */
 export function evaluateDriftCorrection(input: {
   expectedSec: number;
@@ -122,14 +125,38 @@ export function evaluateDriftCorrection(input: {
   playbackRate: number;
   wasNudging: boolean;
   isBuffering: boolean;
+  mode?: DriftCorrectionMode;
 }): DriftDecision {
-  const { expectedSec, actualSec, shouldPlay, playbackRate, wasNudging, isBuffering } = input;
+  const {
+    expectedSec,
+    actualSec,
+    shouldPlay,
+    playbackRate,
+    wasNudging,
+    isBuffering,
+    mode = "continuous",
+  } = input;
   const driftSec = expectedSec - actualSec;
   const absDrift = Math.abs(driftSec);
   const driftMs = Math.round(driftSec * 1000);
 
   if (isBuffering) {
     return { action: "none", targetRate: playbackRate, driftMs, syncStatus: "buffering" };
+  }
+
+  if (mode === "discrete") {
+    if (!shouldPlay) {
+      if (absDrift > 0.35) {
+        return { action: "seek", targetRate: playbackRate, driftMs, syncStatus: "seeking" };
+      }
+      return { action: "none", targetRate: playbackRate, driftMs, syncStatus: "synced" };
+    }
+
+    if (absDrift >= 0.75) {
+      return { action: "seek", targetRate: playbackRate, driftMs, syncStatus: "seeking" };
+    }
+
+    return { action: "none", targetRate: playbackRate, driftMs, syncStatus: "synced" };
   }
 
   if (!shouldPlay) {

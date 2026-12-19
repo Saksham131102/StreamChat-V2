@@ -105,7 +105,7 @@ export function ShareRoomButton({
       }}
     >
       <DropdownMenuTrigger
-        className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full cursor-pointer transition-colors outline-none"
+        className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full cursor-pointer transition-colors outline-none whitespace-nowrap"
         aria-label="Share room invite link"
       >
         <Share2 size={13} />

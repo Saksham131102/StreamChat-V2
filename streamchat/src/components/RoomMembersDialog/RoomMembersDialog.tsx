@@ -31,8 +31,8 @@ export function RoomMembersDialog({
     <Dialog>
       <DialogTrigger>
         {trigger || (
-          <button className="flex items-center gap-2 text-xs font-semibold text-purple-400 hover:text-purple-300 transition-colors bg-purple-500/10 border border-purple-500/20 px-3 py-1.5 rounded-full cursor-pointer">
-            <Users size={14} />
+          <button className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-purple-400 hover:text-purple-300 transition-colors bg-purple-500/10 border border-purple-500/20 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full cursor-pointer whitespace-nowrap">
+            <Users size={13} className="shrink-0" />
             <span>Members ({room.participants?.length || 0})</span>
           </button>
         )}

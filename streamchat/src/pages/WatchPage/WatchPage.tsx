@@ -1,7 +1,8 @@
 import VideoPlayer from "@/components/VideoPlayer/VideoPlayer"
-import type { IMedia } from "@/types/media"
-// import { FaUsers } from 'react-icons/fa6'
+import YouTubePlayer from "@/components/YouTubePlayer/YouTubePlayer"
 import WatchPartyButton from "@/components/WatchPartyButton/WatchPartyButton"
+import { resolveMediaPlaybackSource } from "@/lib/mediaSource"
+import type { IMedia } from "@/types/media"
 import { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
 
@@ -95,34 +96,39 @@ const WatchPage = () => {
     );
   }
 
+  const playbackSource = resolveMediaPlaybackSource(media);
+
   return (
     <div className="w-full min-h-screen bg-black text-white">
-      {/* ── Video Player Placeholder ── */}
-      {/* <div 
-        className="w-full max-w-[1300px] aspect-[16/9] rounded-xl mx-auto  bg-linear-to-br from-[#0a0a0a] via-[#141414] to-[#0a0a0a] border-b border-white/5 relative overflow-hidden flex items-center justify-center group" 
-        id="video-player-container"
-      > */}
-        {/* Decorative Grid */}
-        {/* <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:48px_48px] pointer-events-none" />
-        
-        <div className="flex flex-col items-center gap-4 text-white/30 select-none relative z-10">
-          <div className="w-[72px] h-[72px] rounded-full bg-red-600/15 border-2 border-red-600/30 flex items-center justify-center transition-all duration-300 group-hover:bg-red-600/20 group-hover:scale-110">
-            <svg viewBox="0 0 12 14" className="w-7 h-7 fill-red-600/60 ml-1">
-              <path d="M1 1l10 6L1 13V1z" />
-            </svg>
-          </div>
-          <span className="text-[13px] font-medium tracking-wider uppercase text-white/25">Video Player</span>
-        </div>
-      </div> */}
       <div className="w-full max-w-[1300px] aspect-[16/9] mx-auto">
-        <VideoPlayer src={media.media_assets.trailer.url} poster={media.media_assets.backdrop.url} />
+        {playbackSource?.kind === "youtube" ? (
+          <YouTubePlayer videoId={playbackSource.youtubeId} className="w-full h-full" />
+        ) : (
+          <VideoPlayer
+            src={playbackSource?.url ?? media.media_assets.trailer.url}
+            poster={media.media_assets.backdrop.url}
+          />
+        )}
       </div>
 
       {/* ── Movie Details ── */}
       <div className="mx-auto max-w-[1300px] px-4 sm:px-6 lg:px-0 pt-6 sm:pt-8 pb-16">
         {/* Title + Action Buttons */}
         <div className="flex items-start justify-between gap-4 flex-wrap">
-          <h1 className="text-2xl sm:text-3xl md:text-5xl font-extrabold tracking-tight leading-tight m-0">{media.title}</h1>
+          <div className="flex flex-col gap-2">
+            <h1 className="text-2xl sm:text-3xl md:text-5xl font-extrabold tracking-tight leading-tight m-0">{media.title}</h1>
+            {playbackSource && (
+              <span
+                className={`w-fit text-[11px] px-2.5 py-0.5 rounded-full font-semibold border ${
+                  playbackSource.isFullStream
+                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                    : "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                }`}
+              >
+                {playbackSource.label}
+              </span>
+            )}
+          </div>
           <div className="flex gap-2 sm:gap-3 items-center flex-shrink-0">
             <WatchPartyButton mediaId={media._id} />
           </div>

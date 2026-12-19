@@ -7,6 +7,7 @@ export interface IStreamAsset {
   public_id: string;
   hls_url: string;
   dash_url: string;
+  youtube_id?: string;
 }
 
 export interface ISeasonSummary {
