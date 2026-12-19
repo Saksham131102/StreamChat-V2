@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { IChatReaction } from "@/types/IRoom";
 
 export interface IChatMessageResponse {
   _id: string;
@@ -6,6 +7,7 @@ export interface IChatMessageResponse {
   userId: string;
   username: string;
   message: string;
+  reactions?: IChatReaction[];
   timestamp: string;
 }
 

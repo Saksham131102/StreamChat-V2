@@ -17,10 +17,17 @@ export interface IRoom {
   expires_at?: string;
 }
 
+export interface IChatReaction {
+  emoji: string;
+  userId: string;
+  username: string;
+}
+
 export interface IChatMessage {
   _id: string;
   userId: string;
   username: string;
   message: string;
+  reactions: IChatReaction[];
   timestamp: string;
 }

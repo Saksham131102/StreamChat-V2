@@ -27,7 +27,6 @@ import {
   Lock,
   LogOut,
   ShieldAlert,
-  Sparkles,
   Volume2,
 } from "lucide-react";
 
@@ -44,9 +43,7 @@ export default function RoomPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Testing/Demo Role toggle so user can easily test Host vs Viewer experience
-  const [testingRole, setTestingRole] = useState<"host" | "viewer">("viewer");
-  const isHost = testingRole === "host";
+  const isHost = Boolean(room && authUser?._id && room.host_id === authUser._id);
   const playerRef = useRef<VideoPlayerHandle>(null);
 
   // Clock sync + authoritative room playback anchor state
@@ -194,10 +191,6 @@ export default function RoomPage() {
         if (isMounted) {
           setRoom(roomObj);
           setMedia(mediaData);
-
-          // Set role toggle initial value based on actual host ownership
-          const actualIsHost = roomData.host_id === authUser?._id;
-          setTestingRole(actualIsHost ? "host" : "viewer");
         }
       } catch (err: any) {
         console.error("Initialization error:", err);
@@ -706,6 +699,7 @@ export default function RoomPage() {
               roomId={room._id}
               roomName={room.room_name}
               mediaTitle={media.title}
+              inviterName={authUser?.username || hostUsername}
               isPrivate={room.is_private}
             />
           </div>
@@ -859,34 +853,6 @@ export default function RoomPage() {
               </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* ── Testing Sandbox Controller (inline on mobile so it never covers chat input, floating on desktop) ── */}
-      <div className="mt-4 lg:mt-0 lg:fixed lg:bottom-6 lg:left-6 z-40 bg-[#0d0d0d]/95 backdrop-blur-md border border-purple-500/30 p-2 sm:p-2.5 rounded-2xl shadow-xl shadow-purple-950/20 flex items-center justify-between sm:justify-start gap-2 sm:gap-3 w-full sm:w-fit">
-        <div className="flex items-center gap-1.5 sm:gap-2 px-1 text-[10px] uppercase font-black text-purple-400 tracking-wider">
-          <Sparkles size={12} className="text-purple-400 animate-pulse flex-shrink-0" />
-          <span>Role Switcher</span>
-        </div>
-        <div className="flex gap-1.5">
-          <button
-            onClick={() => setTestingRole("host")}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${testingRole === "host"
-              ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
-              : "bg-neutral-900 hover:bg-neutral-800 text-neutral-400"
-              }`}
-          >
-            Host Mode
-          </button>
-          <button
-            onClick={() => setTestingRole("viewer")}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${testingRole === "viewer"
-              ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
-              : "bg-neutral-900 hover:bg-neutral-800 text-neutral-400"
-              }`}
-          >
-            Viewer Mode
-          </button>
         </div>
       </div>
     </div>

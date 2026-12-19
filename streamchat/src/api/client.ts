@@ -1,5 +1,6 @@
 import axios from "axios";
 import { buildSignInRedirectUrl } from "@/lib/authRedirect";
+import { syncSocketAuthToken } from "@/lib/socket";
 
 // Create an Axios instance configured for our API gateway
 export const apiClient = axios.create({
@@ -93,8 +94,9 @@ apiClient.interceptors.response.use(
 
         const newAccessToken = res.data.accessToken;
 
-        // Store the new token
+        // Store the new token and keep the Socket.IO handshake query in sync
         localStorage.setItem("accessToken", newAccessToken);
+        syncSocketAuthToken(newAccessToken);
         
         // Update the default config headers for future requests
         apiClient.defaults.headers.common["Authorization"] = "Bearer " + newAccessToken;
