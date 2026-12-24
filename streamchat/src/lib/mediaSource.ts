@@ -16,7 +16,7 @@ export type ResolvedPlaybackSource =
 
 /**
  * Resolves the highest-priority playable stream for a catalog Media or Episode item:
- *   1. Cloudflare R2 / HLS full stream (stream.hls_url)
+ *   1. HLS full stream (stream.hls_url)
  *   2. Curated YouTube stream (stream.youtube_id)
  *   3. Trailer preview fallback (trailer.url)
  */

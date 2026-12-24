@@ -920,7 +920,7 @@ export default function RoomPage() {
             )}
           </div>
 
-          {/* Video Player (R2 HLS / MP4 or YouTube IFrame) */}
+          {/* Video Player (HLS / MP4 or YouTube IFrame) */}
           {activeYouTubeId ? (
             <YouTubePlayer
               ref={playerRef}
